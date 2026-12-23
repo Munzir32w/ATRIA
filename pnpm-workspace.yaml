@@ -1,0 +1,4 @@
+# Script install kedua paket ini hanya pemeriksaan versi; tidak perlu dijalankan.
+allowBuilds:
+  baileys: false
+  protobufjs: false

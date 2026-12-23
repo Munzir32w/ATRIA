@@ -1,0 +1,44 @@
+import type { Readable } from 'node:stream';
+import type { AnyMessageContent, WAMessage, WAMessageKey } from 'baileys';
+import type { CommandRegistry } from '../commands/registry.js';
+import type { Config } from '../config/env.js';
+import type { Database } from '../database/index.js';
+import type { Dependencies } from '../platform/index.js';
+import type { JobQueue } from '../queue/index.js';
+
+export type ConnectionStatus = 'connecting' | 'online' | 'offline';
+
+export interface BotInfo {
+  version: string;
+  status: ConnectionStatus;
+  messagesProcessed: number;
+  dependencies: Dependencies;
+}
+
+export interface CommandContext {
+  args: string[];
+  rawArgs: string;
+  isOwner: boolean;
+  chat: string;
+  sender: string;
+  message: WAMessage;
+  reply(text: string): Promise<WAMessageKey | undefined>;
+  edit(key: WAMessageKey, text: string): Promise<void>;
+  send(content: AnyMessageContent): Promise<void>;
+  download(message: WAMessage, signal: AbortSignal): Promise<Readable>;
+  queue: JobQueue;
+  config: Config;
+  db: Database;
+  registry: CommandRegistry;
+  info: BotInfo;
+}
+
+export interface Command {
+  name: string;
+  aliases?: string[];
+  category: 'GENERAL' | 'STICKER' | 'DOWNLOADER';
+  description: string;
+  usage?: string;
+  permission: 'all' | 'owner';
+  run(ctx: CommandContext): Promise<void>;
+}

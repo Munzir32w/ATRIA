@@ -1,0 +1,56 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { UserError } from '../../utils/errors.js';
+import { ffmpeg, probe } from '../media/ffmpeg.js';
+import type { Demuxer } from '../media/sniff.js';
+import { ANIMATED_LIMIT } from '../sticker/index.js';
+
+const MAX_VOICE_SECONDS = 600;
+const BARS = 64;
+
+/** 64 batang 0-100, seperti gelombang voice note WhatsApp. */
+function toWaveform(pcm: Buffer): Uint8Array {
+  const samples = Math.floor(pcm.length / 2);
+  const size = Math.max(1, Math.floor(samples / BARS));
+  const levels = Array.from({ length: BARS }, (_, bar) => {
+    let sum = 0;
+    let count = 0;
+    for (let i = bar * size; i < Math.min(samples, (bar + 1) * size); i++, count++) sum += Math.abs(pcm.readInt16LE(i * 2));
+    return count ? sum / count : 0;
+  });
+  const peak = Math.max(...levels, 1);
+  return new Uint8Array(levels.map((level) => Math.round((level / peak) * 100)));
+}
+
+export async function toVoiceNote(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal) {
+  const output = join(dir, 'voice.ogg');
+  await ffmpeg(
+    demuxer,
+    path,
+    ['-map', '0:a:0', '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', '-application', 'voip', output],
+    signal,
+    ['-t', String(MAX_VOICE_SECONDS)],
+  );
+  const pcm = await ffmpeg('ogg', output, ['-ac', '1', '-ar', '4000', '-f', 's16le', 'pipe:1'], signal);
+  const { duration } = await probe('ogg', output, signal);
+  return { audio: await readFile(output), seconds: Math.max(1, Math.ceil(duration)), waveform: toWaveform(pcm) };
+}
+
+/** Animasi gelombang dari 6 detik pertama. Ini stiker gambar, bukan stiker bersuara. */
+export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal): Promise<Buffer> {
+  const output = join(dir, 'visual.webp');
+  // draw=full: mode bawaan menumpuk warna sampai meluap (pink jadi biru).
+  const filter =
+    '[0:a:0]aformat=channel_layouts=mono,showwaves=s=512x320:mode=cline:draw=full:rate=12:scale=sqrt:colors=0xFF5FA2,' +
+    'format=rgba,colorkey=black:0.01:0,pad=512:512:0:(oh-ih)/2:color=black@0[v]';
+  await ffmpeg(
+    demuxer,
+    path,
+    ['-filter_complex', filter, '-map', '[v]', '-c:v', 'libwebp_anim', '-pix_fmt', 'yuva420p', '-quality', '50', '-loop', '0', output],
+    signal,
+    ['-t', '6'],
+  );
+  const data = await readFile(output);
+  if (data.length > ANIMATED_LIMIT) throw new UserError('Visualisasinya kebesaran buat stiker~');
+  return data;
+}

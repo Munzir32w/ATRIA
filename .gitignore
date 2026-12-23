@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+sessions*/
+data/
+temp/
+logs/
+*.log
