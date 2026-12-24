@@ -4,7 +4,7 @@ import { probe, type Probe } from '../../services/media/ffmpeg.js';
 import { saveStream, tooBig, withTempDir } from '../../services/media/files.js';
 import { IMAGE_DEMUXERS, sniffFile, type Demuxer } from '../../services/media/sniff.js';
 import { findMedia } from '../../services/media/source.js';
-import { imageToSticker, videoToSticker } from '../../services/sticker/index.js';
+import { imageToSticker, videoToSoundSticker, videoToSticker } from '../../services/sticker/index.js';
 import type { Command, CommandContext } from '../../types/index.js';
 import { UserError } from '../../utils/errors.js';
 
@@ -78,9 +78,10 @@ export const soundAudio: Command = {
         await ctx.send(content);
         return;
       }
-      const make = info.hasVideo && !IMAGE_DEMUXERS.has(demuxer) ? videoToSticker : toVisualizer;
+      const make = info.hasVideo && !IMAGE_DEMUXERS.has(demuxer) ? videoToSoundSticker : toVisualizer;
       const { sticker, seconds } = await make(demuxer, path, dir, signal, SOUND_SECONDS);
-      await ctx.send({ sticker, sound: await toStickerSound(demuxer, path, dir, seconds, signal) });
+      const sound = await toStickerSound(demuxer, path, dir, seconds, signal);
+      await ctx.send({ sticker, sound, width: 512, height: 512 });
       if (info.duration > seconds + 0.5) return `(aku ambil ${seconds} detik pertama yaa~)`;
     });
   },

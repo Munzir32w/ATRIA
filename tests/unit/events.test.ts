@@ -48,6 +48,7 @@ describe('handler pesan', () => {
     for (const name of ['menu', 'help', 'help p', 'runtime', 'status', 'owner']) await t.run(`.${name}`);
     expect(t.texts()).toHaveLength(6);
     expect(t.texts()[0]).toContain('.owner');
+    expect(t.texts()[0]).toContain('https://github.com/Munzir32w/ATRIA.git');
     expect(t.texts()[5]).toContain('wa.me/6281234567890');
   });
 

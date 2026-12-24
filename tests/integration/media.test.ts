@@ -11,7 +11,7 @@ import { parseConfig } from '../../src/config/env.js';
 import { createMessageHandler } from '../../src/core/events.js';
 import { Database } from '../../src/database/index.js';
 import { JobQueue } from '../../src/queue/index.js';
-import { ANIMATED_LIMIT, STATIC_LIMIT } from '../../src/services/sticker/index.js';
+import { ANIMATED_LIMIT, SOUND_STICKER_LIMIT, STATIC_LIMIT } from '../../src/services/sticker/index.js';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const root = mkdtempSync(join(tmpdir(), 'atria-media-'));
@@ -139,12 +139,15 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     const sticker = content.sticker as Buffer;
     const sound = content.sound as Buffer;
     expect(webp(sticker)).toMatchObject({ width: 512, height: 512, animated: true });
-    expect(sticker.length).toBeLessThanOrEqual(ANIMATED_LIMIT);
-    expect(sound.includes('OpusHead')).toBe(true);
+    expect(sticker.length).toBeLessThanOrEqual(SOUND_STICKER_LIMIT);
+    const head = sound.indexOf('OpusHead');
+    expect(head).toBeGreaterThan(0);
+    expect(sound[head + 9]).toBe(1); // mono
+    expect(sound.readUInt32LE(head + 12)).toBe(16_000);
     expect(sound.length).toBeLessThanOrEqual(1_000_000);
     const message = await throughBaileys(content as unknown as AnyMessageContent);
     const inner = message.audioStickerMessage?.message?.stickerMessage;
-    expect(inner?.isAnimated).toBe(true);
+    expect(inner).toMatchObject({ isAnimated: true, width: 512, height: 512 });
     expect(inner?.audioMessage?.seconds).toBeGreaterThanOrEqual(seconds);
     expect(inner?.audioMessage?.seconds).toBeLessThanOrEqual(11);
   }, 90_000);

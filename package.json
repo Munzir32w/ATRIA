@@ -1,6 +1,6 @@
 {
   "name": "atria",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "ATRIA - bot WhatsApp berbasis Baileys untuk VPS dan Termux",
   "type": "module",

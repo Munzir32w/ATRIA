@@ -10,7 +10,7 @@ Bot WhatsApp berbasis [Baileys](https://github.com/WhiskeySockets/Baileys) denga
 |---|---|---|
 | 1 | Koneksi (QR / pairing code), sesi, reconnect, dashboard, command umum | ✅ Pairing code sudah jalan di WhatsApp asli. QR belum diuji |
 | 2 | `.s`, `.sa` | ✅ `.sa vn` sudah jalan di WhatsApp asli. Stiker bersuara baru diuji otomatis |
-| 3 | `.ttdl`, `.fbdl`, `.igdl` | ✅ Kode selesai. Ke TikTok/Facebook/Instagram asli **belum diuji** |
+| 3 | `.ttdl`, `.fbdl`, `.igdl` | ✅ Sudah jalan di pemakaian asli |
 | 4 | Rate limit, audit keamanan (antrean media sudah ada) | ⬜ Belum |
 | 5 | Script instalasi, PM2, systemd, backup sesi | ⬜ Belum |
 
@@ -26,6 +26,7 @@ Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl
 | Balas audio dengan `.sa` | Stiker bersuara dengan animasi gelombang, maksimal 10 detik |
 | Balas audio/video dengan `.sa vn` | Voice note, maksimal 10 menit |
 
+- Gambar stiker bersuara boleh sampai 950 KB; suaranya Opus mono 16 kHz seperti voice note. Cara ini mengikuti [Ryzumi-WABot-V2](https://github.com/ShirokamiRyzen/Ryzumi-WABot-V2) (MIT).
 - Stiker bersuara hanya tampil di WhatsApp versi baru. Versi lama tidak menampilkan pesannya, suaranya hilang kalau diteruskan, dan tidak bisa dikirim ke status atau saluran.
 - Pesan audio WhatsApp tidak bisa diberi caption, jadi untuk audio gunakan balasan.
 - Media sekali lihat yang dibalas tidak diproses. Stiker animasi dan HEIC belum bisa dipakai sebagai input.

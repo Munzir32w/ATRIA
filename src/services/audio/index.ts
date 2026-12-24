@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { UserError } from '../../utils/errors.js';
 import { ffmpeg, probe } from '../media/ffmpeg.js';
 import type { Demuxer } from '../media/sniff.js';
-import { ANIMATED_LIMIT } from '../sticker/index.js';
+import { SOUND_STICKER_LIMIT } from '../sticker/index.js';
 
 const MAX_VOICE_SECONDS = 600;
 const BARS = 64;
@@ -40,6 +40,7 @@ export async function toVoiceNote(demuxer: Demuxer, path: string, dir: string, s
 export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, maxSeconds: number) {
   const output = join(dir, 'visual.webp');
   const presets = [
+    { share: 1, fps: 12, quality: 60 },
     { share: 1, fps: 10, quality: 40 },
     { share: 1, fps: 8, quality: 15 },
     { share: 0.7, fps: 8, quality: 5 },
@@ -59,14 +60,26 @@ export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, 
       ['-t', String(seconds)],
     );
     const sticker = await readFile(output);
-    if (sticker.length <= ANIMATED_LIMIT) return { sticker, seconds };
+    if (sticker.length <= SOUND_STICKER_LIMIT) return { sticker, seconds };
   }
   throw new UserError('Visualisasinya kebesaran buat stiker~');
 }
 
-/** Suara stiker: Ogg Opus, sepanjang animasinya (WhatsApp membatasi 30 detik dan 1 MB). */
+/**
+ * Suara stiker harus berformat seperti voice note (Opus mono 16 kHz). Versi stereo 96k
+ * ditolak pemutar WhatsApp Android: "Tidak bisa memutar suara stiker".
+ */
 export async function toStickerSound(demuxer: Demuxer, path: string, dir: string, seconds: number, signal: AbortSignal) {
   const output = join(dir, 'sound.ogg');
-  await ffmpeg(demuxer, path, ['-map', '0:a:0', '-vn', '-c:a', 'libopus', '-b:a', '96k', output], signal, ['-t', String(seconds)]);
+  await ffmpeg(
+    demuxer,
+    path,
+    [
+      '-map', '0:a:0', '-vn', '-ar', '16000', '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip',
+      '-map_metadata', '-1', '-avoid_negative_ts', 'make_zero', output,
+    ],
+    signal,
+    ['-t', String(seconds)],
+  );
   return readFile(output);
 }

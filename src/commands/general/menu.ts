@@ -1,6 +1,8 @@
 import { formatUptime } from '../../utils/format.js';
 import type { Command, CommandContext } from '../../types/index.js';
 
+const REPOSITORY = 'https://github.com/Munzir32w/ATRIA.git';
+
 const enabled = ({ registry, db }: CommandContext) => registry.all().filter((c) => db.isEnabled(c.name));
 
 export const menu: Command = {
@@ -25,6 +27,7 @@ export const menu: Command = {
       '',
       `Ketik ${config.prefix}help untuk panduannya yaa~ ✨`,
       `Powered by ${config.botName} ✨`,
+      `Repository: ${REPOSITORY}`,
     );
     await ctx.reply(lines.join('\n'));
   },
