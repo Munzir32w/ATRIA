@@ -9,6 +9,7 @@ import { Database } from '../database/index.js';
 import { checkDependencies, platformLabel } from '../platform/index.js';
 import { JobQueue } from '../queue/index.js';
 import { cleanTempDirs } from '../services/media/files.js';
+import { createLinkPreview } from '../services/preview/index.js';
 import type { BotInfo } from '../types/index.js';
 import { renderDashboard } from '../utils/dashboard.js';
 import { formatUptime, memoryMB } from '../utils/format.js';
@@ -125,6 +126,11 @@ export async function startBot(): Promise<void> {
       logger,
       send: (...args) => connection.socket.sendMessage(...args),
       queue,
+      linkPreview: createLinkPreview({
+        upload: (...args) => connection.socket.waUploadToServer(...args),
+        tempDir: config.tempDir,
+        logger,
+      }),
       download: (message, signal) =>
         downloadMediaMessage(
           message,

@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream';
-import type { AnyMessageContent, WAMessage, WAMessageKey } from 'baileys';
+import type { AnyMessageContent, WAMessage, WAMessageKey, WAUrlInfo } from 'baileys';
 import type { CommandRegistry } from '../commands/registry.js';
 import type { Config } from '../config/env.js';
 import type { Database } from '../database/index.js';
@@ -27,6 +27,8 @@ export interface CommandContext {
   send(content: AnyMessageContent): Promise<void>;
   download(message: WAMessage, signal: AbortSignal): Promise<Readable>;
   queue: JobQueue;
+  /** Hanya untuk link tetap milik bot. */
+  linkPreview(link: string): Promise<WAUrlInfo | null>;
   config: Config;
   db: Database;
   registry: CommandRegistry;

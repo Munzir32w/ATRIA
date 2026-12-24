@@ -65,21 +65,9 @@ export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, 
   throw new UserError('Visualisasinya kebesaran buat stiker~');
 }
 
-/**
- * Suara stiker harus berformat seperti voice note (Opus mono 16 kHz). Versi stereo 96k
- * ditolak pemutar WhatsApp Android: "Tidak bisa memutar suara stiker".
- */
+/** Suara stiker: Ogg Opus, sepanjang animasinya (WhatsApp membatasi 30 detik dan 1 MB). */
 export async function toStickerSound(demuxer: Demuxer, path: string, dir: string, seconds: number, signal: AbortSignal) {
   const output = join(dir, 'sound.ogg');
-  await ffmpeg(
-    demuxer,
-    path,
-    [
-      '-map', '0:a:0', '-vn', '-ar', '16000', '-ac', '1', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip',
-      '-map_metadata', '-1', '-avoid_negative_ts', 'make_zero', output,
-    ],
-    signal,
-    ['-t', String(seconds)],
-  );
+  await ffmpeg(demuxer, path, ['-map', '0:a:0', '-vn', '-c:a', 'libopus', '-b:a', '96k', output], signal, ['-t', String(seconds)]);
   return readFile(output);
 }

@@ -45,6 +45,8 @@ export interface Probe {
   videoCodec?: string;
   audioCodec?: string;
   duration: number;
+  width?: number;
+  height?: number;
 }
 
 export async function probe(demuxer: Demuxer, path: string, signal: AbortSignal): Promise<Probe> {
@@ -69,6 +71,8 @@ export async function probe(demuxer: Demuxer, path: string, signal: AbortSignal)
     hasVideo: videos.length > 0,
     hasAudio: streams.some((s) => s.codec_type === 'audio'),
     videoCodec: videos[0]?.codec_name,
+    width: videos[0]?.width,
+    height: videos[0]?.height,
     audioCodec: streams.find((s) => s.codec_type === 'audio')?.codec_name,
     duration: Number(data.format?.duration) || 0,
   };

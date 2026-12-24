@@ -20,7 +20,7 @@ export const menu: Command = {
       lines.push(`│  ୨୧ ${category}`, ...commands.map((c) => `│  ${config.prefix}${c.name}`), '│');
     }
     lines.push(
-      '╰────────────────────╯',
+      '╰────────────────╯',
       `Versi  : ${info.version}`,
       `Status : ${info.status === 'online' ? 'Online' : 'Menyambung'}`,
       `Uptime : ${formatUptime(process.uptime())}`,
@@ -29,7 +29,7 @@ export const menu: Command = {
       `Powered by ${config.botName} ✨`,
       `Repository: ${REPOSITORY}`,
     );
-    await ctx.reply(lines.join('\n'));
+    await ctx.send({ text: lines.join('\n'), linkPreview: await ctx.linkPreview(REPOSITORY) });
   },
 };
 

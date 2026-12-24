@@ -26,10 +26,14 @@ Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl
 | Balas audio dengan `.sa` | Stiker bersuara dengan animasi gelombang, maksimal 10 detik |
 | Balas audio/video dengan `.sa vn` | Voice note, maksimal 10 menit |
 
-- Gambar stiker bersuara boleh sampai 950 KB; suaranya Opus mono 16 kHz seperti voice note. Cara ini mengikuti [Ryzumi-WABot-V2](https://github.com/ShirokamiRyzen/Ryzumi-WABot-V2) (MIT).
+- Gambar stiker bersuara boleh sampai 950 KB; suaranya Opus 96 kbps mengikuti kanal aslinya (stereo tetap stereo). Batas ukuran mengikuti [Ryzumi-WABot-V2](https://github.com/ShirokamiRyzen/Ryzumi-WABot-V2) (MIT).
 - Stiker bersuara hanya tampil di WhatsApp versi baru. Versi lama tidak menampilkan pesannya, suaranya hilang kalau diteruskan, dan tidak bisa dikirim ke status atau saluran.
 - Pesan audio WhatsApp tidak bisa diberi caption, jadi untuk audio gunakan balasan.
 - Media sekali lihat yang dibalas tidak diproses. Stiker animasi dan HEIC belum bisa dipakai sebagai input.
+
+## Pratinjau link repo
+
+Di WhatsApp, pratinjau link dibuat oleh pengirim. Untuk link repo di `.menu`, bot mengambil judul dan gambar dari halaman GitHub lalu menyimpannya selama 1 jam. Link lain tidak diberi pratinjau, supaya bot tidak membuka alamat yang diketik pengguna.
 
 ## Downloader
 

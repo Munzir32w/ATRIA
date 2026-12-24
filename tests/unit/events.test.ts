@@ -25,6 +25,7 @@ function setup(env: Record<string, string> = {}) {
     logger: pino({ level: 'silent' }),
     send,
     queue: new JobQueue(1),
+    linkPreview: async () => null,
     download: async () => {
       throw new Error('tidak dipakai');
     },

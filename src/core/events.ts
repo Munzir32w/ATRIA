@@ -27,6 +27,7 @@ export interface HandlerDeps {
   send: WASocket['sendMessage'];
   download: CommandContext['download'];
   queue: JobQueue;
+  linkPreview: CommandContext['linkPreview'];
 }
 
 /** fromMe = dikirim dari akun yang ditautkan. Pesan LID membawa nomor telepon di field *Alt. */
@@ -37,7 +38,7 @@ export function isOwnerKey(key: WAMessageKey, ownerNumber: string | undefined): 
   return ids.some((id) => !!id && isPnUser(id) === true && jidDecode(id)?.user === ownerNumber);
 }
 
-export function createMessageHandler({ config, db, registry, info, logger, send, download, queue }: HandlerDeps) {
+export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview }: HandlerDeps) {
   async function handle(message: WAMessage): Promise<void> {
     const chat = message.key.remoteJid;
     if (!chat || !message.message || isJidBroadcast(chat) || isJidNewsletter(chat)) return;
@@ -81,6 +82,7 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       },
       download,
       queue,
+      linkPreview,
       config,
       db,
       registry,
