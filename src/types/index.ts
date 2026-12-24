@@ -4,6 +4,7 @@ import type { CommandRegistry } from '../commands/registry.js';
 import type { Config } from '../config/env.js';
 import type { Database } from '../database/index.js';
 import type { Dependencies } from '../platform/index.js';
+import type { AiAssistant } from '../services/ai/assistant.js';
 import type { JobQueue } from '../queue/index.js';
 
 export type ConnectionStatus = 'connecting' | 'online' | 'offline';
@@ -29,6 +30,10 @@ export interface CommandContext {
   queue: JobQueue;
   /** Hanya untuk link tetap milik bot. */
   linkPreview(link: string): Promise<WAUrlInfo | null>;
+  ai: AiAssistant;
+  /** Riwayat AI terpisah per chat dan per pengirim. */
+  conversationKey: string;
+  typing(): Promise<void>;
   config: Config;
   db: Database;
   registry: CommandRegistry;
@@ -38,7 +43,7 @@ export interface CommandContext {
 export interface Command {
   name: string;
   aliases?: string[];
-  category: 'GENERAL' | 'STICKER' | 'DOWNLOADER';
+  category: 'GENERAL' | 'AI' | 'STICKER' | 'DOWNLOADER';
   description: string;
   usage?: string;
   permission: 'all' | 'owner';

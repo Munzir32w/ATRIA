@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'dotenv';
 import { z } from 'zod';
 import { normalizePhone } from '../utils/phone.js';
+import { parseAiProviders } from './ai.js';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -34,6 +35,7 @@ export function parseConfig(fileEnv: Vars, processEnv: Vars, overrides: Vars = {
   }
   const env = result.data;
   return {
+    ai: parseAiProviders(raw),
     botName: env.BOT_NAME,
     ownerNumber: env.OWNER_NUMBER,
     prefix: env.PREFIX,

@@ -15,6 +15,7 @@ export class Database {
       CREATE TABLE IF NOT EXISTS commands (name TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1);
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, commands INTEGER NOT NULL, last_seen INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS usage (command TEXT PRIMARY KEY, count INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sent (id TEXT PRIMARY KEY, created INTEGER NOT NULL);
     `);
   }
 
@@ -24,6 +25,28 @@ export class Database {
       .prepare(`SELECT key, value FROM settings WHERE key IN ('BOT_NAME', 'OWNER_NUMBER', 'PREFIX')`)
       .all() as { key: string; value: string }[];
     return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  }
+
+  getSetting(key: string): string | undefined {
+    const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return row ? String(row.value) : undefined;
+  }
+
+  setSetting(key: string, value: string): void {
+    this.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
+  }
+
+  /** Hanya ID pesan (tanpa isi): untuk memastikan yang dibalas benar-benar kiriman bot. */
+  markSent(id: string): void {
+    this.db.prepare('INSERT OR REPLACE INTO sent (id, created) VALUES (?, ?)').run(id, Date.now());
+  }
+
+  wasSent(id: string): boolean {
+    return !!this.db.prepare('SELECT 1 FROM sent WHERE id = ?').get(id);
+  }
+
+  pruneSent(maxAgeMs = 14 * 86_400_000): void {
+    this.db.prepare('DELETE FROM sent WHERE created < ?').run(Date.now() - maxAgeMs);
   }
 
   registerCommands(names: string[]): void {

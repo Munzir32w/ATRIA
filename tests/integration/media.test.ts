@@ -10,6 +10,8 @@ import { createRegistry } from '../../src/commands/index.js';
 import { parseConfig } from '../../src/config/env.js';
 import { createMessageHandler } from '../../src/core/events.js';
 import { Database } from '../../src/database/index.js';
+import { AiAssistant } from '../../src/services/ai/assistant.js';
+import { AiManager } from '../../src/services/ai/manager.js';
 import { JobQueue } from '../../src/queue/index.js';
 import { ANIMATED_LIMIT, SOUND_STICKER_LIMIT, STATIC_LIMIT } from '../../src/services/sticker/index.js';
 
@@ -51,6 +53,8 @@ async function send(text: string, source: string, mediaType = 'documentMessage',
     logger: pino({ level: 'silent' }),
     queue: new JobQueue(2),
     linkPreview: async () => null,
+    ai: new AiAssistant(new AiManager([], db, pino({ level: 'silent' })), 'ATRIA'),
+    typing: async () => {},
     download: async () => createReadStream(file(source)),
     send: async (_jid, content) => {
       sent.push(content as AnyMessageContent & Record<string, unknown>);

@@ -8,6 +8,8 @@ import { loadConfig, ROOT } from '../config/env.js';
 import { Database } from '../database/index.js';
 import { checkDependencies, platformLabel } from '../platform/index.js';
 import { JobQueue } from '../queue/index.js';
+import { AiAssistant } from '../services/ai/assistant.js';
+import { AiManager } from '../services/ai/manager.js';
 import { cleanTempDirs } from '../services/media/files.js';
 import { createLinkPreview } from '../services/preview/index.js';
 import type { BotInfo } from '../types/index.js';
@@ -50,6 +52,8 @@ export async function startBot(): Promise<void> {
     dependencies: await checkDependencies(),
   };
   await cleanTempDirs(config.tempDir);
+  db.pruneSent();
+  const ai = new AiAssistant(new AiManager(config.ai, db, logger), config.botName);
   const queue = new JobQueue(config.maxConcurrentJobs);
   const session = await openSession(config.sessionDir);
   const login: Login = session.isPaired() ? { method: 'qr' } : await chooseLogin();
@@ -68,6 +72,7 @@ export async function startBot(): Promise<void> {
             ['Database', 'Connected'],
             ['FFmpeg', available(info.dependencies.ffmpeg)],
             ['yt-dlp', available(info.dependencies.ytdlp)],
+            ['AI', config.ai.length ? `${config.ai.length} penyedia` : 'Belum diatur'],
           ],
           [
             ['Commands', String(registry.all().length)],
@@ -126,6 +131,8 @@ export async function startBot(): Promise<void> {
       logger,
       send: (...args) => connection.socket.sendMessage(...args),
       queue,
+      ai,
+      typing: (chat) => connection.socket.sendPresenceUpdate('composing', chat),
       linkPreview: createLinkPreview({
         upload: (...args) => connection.socket.waUploadToServer(...args),
         tempDir: config.tempDir,

@@ -5,6 +5,8 @@ import { createRegistry } from '../../src/commands/index.js';
 import { parseConfig } from '../../src/config/env.js';
 import { createMessageHandler, isOwnerKey } from '../../src/core/events.js';
 import { Database } from '../../src/database/index.js';
+import { AiAssistant } from '../../src/services/ai/assistant.js';
+import { AiManager } from '../../src/services/ai/manager.js';
 import { JobQueue } from '../../src/queue/index.js';
 import type { BotInfo } from '../../src/types/index.js';
 
@@ -26,12 +28,15 @@ function setup(env: Record<string, string> = {}) {
     send,
     queue: new JobQueue(1),
     linkPreview: async () => null,
+    ai: new AiAssistant(new AiManager([], db, pino({ level: 'silent' })), 'ATRIA'),
+    typing: async () => {},
     download: async () => {
       throw new Error('tidak dipakai');
     },
   });
+  let incoming = 0;
   const run = (text: string, remoteJid = DM, type: 'notify' | 'append' = 'notify') =>
-    handler({ type, messages: [{ key: { remoteJid, id: 'in' }, message: { conversation: text } } as WAMessage] });
+    handler({ type, messages: [{ key: { remoteJid, id: `in-${++incoming}` }, message: { conversation: text } } as WAMessage] });
   const texts = () => (send.mock.calls as unknown as [string, { text: string }][]).map(([, content]) => content.text);
   return { db, registry, send, info, run, texts };
 }

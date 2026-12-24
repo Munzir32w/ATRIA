@@ -1,20 +1,25 @@
 import {
+  isJidBot,
   isJidBroadcast,
   isJidGroup,
+  isJidMetaAI,
   isJidNewsletter,
   isPnUser,
   jidDecode,
+  normalizeMessageContent,
   type MessageUpsertType,
   type WAMessage,
   type WAMessageKey,
   type WASocket,
 } from 'baileys';
 import type { Logger } from 'pino';
+import { answer } from '../commands/ai/index.js';
 import { extractText, parseCommand } from '../commands/parser.js';
 import type { CommandRegistry } from '../commands/registry.js';
 import type { Config } from '../config/env.js';
 import type { Database } from '../database/index.js';
 import type { JobQueue } from '../queue/index.js';
+import type { AiAssistant } from '../services/ai/assistant.js';
 import { UserError } from '../utils/errors.js';
 import type { BotInfo, CommandContext } from '../types/index.js';
 
@@ -28,6 +33,8 @@ export interface HandlerDeps {
   download: CommandContext['download'];
   queue: JobQueue;
   linkPreview: CommandContext['linkPreview'];
+  ai: AiAssistant;
+  typing: (chat: string) => Promise<void>;
 }
 
 /** fromMe = dikirim dari akun yang ditautkan. Pesan LID membawa nomor telepon di field *Alt. */
@@ -38,17 +45,44 @@ export function isOwnerKey(key: WAMessageKey, ownerNumber: string | undefined): 
   return ids.some((id) => !!id && isPnUser(id) === true && jidDecode(id)?.user === ownerNumber);
 }
 
-export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview }: HandlerDeps) {
+export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, typing }: HandlerDeps) {
+  const seen = new Set<string>();
+
+  /** WhatsApp bisa mengirim ulang event yang sama. */
+  function isDuplicate(id: string): boolean {
+    if (seen.has(id)) return true;
+    seen.add(id);
+    if (seen.size > 1000) seen.delete(seen.values().next().value!);
+    return false;
+  }
+
   async function handle(message: WAMessage): Promise<void> {
     const chat = message.key.remoteJid;
     if (!chat || !message.message || isJidBroadcast(chat) || isJidNewsletter(chat)) return;
+    const author = message.key.participant || chat;
+    if (isJidBot(author) || isJidMetaAI(author)) return;
+    const id = message.key.id;
+    // Kiriman bot sendiri tidak pernah diproses, supaya tidak berputar.
+    if (id && (db.wasSent(id) || isDuplicate(`${chat}|${id}`))) return;
     info.messagesProcessed++;
 
-    const parsed = parseCommand(extractText(message.message), config.prefix);
-    if (!parsed) return;
+    const text = extractText(message.message);
+    const parsed = parseCommand(text, config.prefix);
 
-    const reply = async (text: string) => (await send(chat, { text }, { quoted: message }))?.key;
-    const command = registry.find(parsed.name);
+    // Selain command, satu-satunya pemicu AI: teks yang membalas pesan teks kiriman bot.
+    const quotedId = normalizeMessageContent(message.message)?.extendedTextMessage?.contextInfo?.stanzaId;
+    const followUp = !parsed && !!quotedId && !!text.trim() && db.wasSent(quotedId) && ai.manager.configured && db.isEnabled('ai');
+    if (!parsed && !followUp) return;
+
+    /** `trackable`: balasan ke pesan ini boleh memicu AI. Hanya untuk pesan teks. */
+    const deliver = async (content: Parameters<typeof send>[1], quoted: boolean, trackable: boolean) => {
+      const sent = await send(chat, content, quoted ? { quoted: message } : undefined);
+      if (trackable && sent?.key.id) db.markSent(sent.key.id);
+      return sent?.key;
+    };
+    const reply = (value: string) => deliver({ text: value }, true, true);
+
+    const command = parsed ? registry.find(parsed.name) : registry.find('ai');
     if (!command) {
       // Di grup diam saja: bisa jadi command untuk bot lain.
       if (!isJidGroup(chat) && !message.key.fromMe) {
@@ -68,28 +102,33 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
 
     const sender = message.key.participant || chat;
     const context: CommandContext = {
-      ...parsed,
+      ...(parsed ?? { name: 'ai', args: [], rawArgs: text.trim() }),
       isOwner,
       chat,
       sender,
       message,
       reply,
-      edit: async (key, text) => {
-        await send(chat, { text, edit: key });
+      edit: async (key, value) => {
+        await send(chat, { text: value, edit: key });
       },
       send: async (content) => {
-        await send(chat, content, { quoted: message });
+        await deliver(content, true, 'text' in content);
       },
       download,
       queue,
       linkPreview,
+      ai,
+      // Di chat pribadi, pesan akun sendiri dan pesan lawan bicara punya riwayat terpisah.
+      conversationKey: `${chat}|${message.key.fromMe ? 'me' : sender}`,
+      typing: () => typing(chat),
       config,
       db,
       registry,
       info,
     };
     try {
-      await command.run(context);
+      if (followUp) await answer(context, text.trim());
+      else await command.run(context);
       db.recordUsage(sender, command.name);
     } catch (error) {
       if (error instanceof UserError) {

@@ -14,7 +14,35 @@ Bot WhatsApp berbasis [Baileys](https://github.com/WhiskeySockets/Baileys) denga
 | 4 | Rate limit, audit keamanan (antrean media sudah ada) | ⬜ Belum |
 | 5 | Script instalasi, PM2, systemd, backup sesi | ⬜ Belum |
 
-Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl` `.fbdl` `.igdl`
+Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl` `.fbdl` `.igdl` `.ai`
+
+## AI (`.ai`)
+
+| Kirim | Hasil |
+|---|---|
+| `.ai <pertanyaan>` | Jawaban AI, diawali `~Atria` |
+| Balas pesan teks ATRIA | Obrolan lanjutan, tanpa perlu `.ai` |
+| `.ai reset` | Lupakan riwayat obrolanmu di chat itu |
+| `.ai status` · `.ai provider` · `.ai test` · `.ai usage` | Khusus owner |
+| `.ai mode priority` · `smart` · `manual <nama>` | Khusus owner |
+
+ATRIA pasif: di grup ia tidak pernah menjawab tanpa `.ai` atau balasan ke pesannya. Balasan ke stiker atau media kiriman bot tidak memicu AI, dan pesan yang kamu ketik sendiri dari akun bot tidak dianggap pesan ATRIA.
+
+### Mengisi API key
+
+Cukup satu dari [Groq](https://console.groq.com/keys), [OpenRouter](https://openrouter.ai/keys), atau [Gemini](https://aistudio.google.com/apikey). Perintah ini tidak menampilkan key di layar dan tidak menyimpannya di riwayat shell (ganti `GROQ` sesuai penyedia):
+
+```bash
+read -rsp "Tempel API key lalu Enter: " K && echo "AI_GROQ_API_KEY=$K" >> .env && unset K
+```
+
+Lalu restart bot. Penyedia, model, prioritas, timeout, dan batas token diatur di `.env` (lihat `.env.example`).
+
+- **Fallback:** timeout, rate limit, server error, key salah, kuota habis, atau model tidak tersedia membuat bot pindah ke penyedia berikutnya, paling banyak 3 per pertanyaan. Penyedia yang gagal dijeda sementara.
+- **Mode:** `priority` sesuai urutan `AI_PROVIDERS`, `smart` mendahulukan yang tercepat, `manual` hanya satu penyedia.
+- **Riwayat:** hanya di memori, terpisah per chat dan pengirim, kedaluwarsa 30 menit, hilang saat restart.
+- **Batas:** 5 pertanyaan per menit per pengirim.
+- **Privasi:** teks pertanyaan dan pesan yang dibalas dikirim ke penyedia AI. Paket gratis sebagian penyedia memakai data untuk melatih model, jadi jangan kirim hal rahasia.
 
 ## Stiker dan audio
 
@@ -161,8 +189,8 @@ Tes tidak menghubungi WhatsApp. Lolos tes **bukan** bukti QR, pairing code, bala
 ```
 src/
   core/       bot, koneksi, auth, login, event pesan, lifecycle
-  commands/   registry, parser, command umum, stiker, downloader
-  services/   media (deteksi format, FFmpeg), stiker, audio, downloader
+  commands/   registry, parser, command umum, stiker, downloader, ai
+  services/   media (deteksi format, FFmpeg), stiker, audio, downloader, ai
   queue/      pembatas pekerjaan media
   config/     validasi .env
   database/   SQLite (node:sqlite)
