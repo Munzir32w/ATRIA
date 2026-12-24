@@ -21,6 +21,7 @@ const schema = z.object({
   TEMP_DIR: z.string().default('./temp'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   MAX_FILE_SIZE: z.coerce.number().int().positive().default(16 * 1024 * 1024),
+  MAX_DOWNLOAD_SIZE: z.coerce.number().int().positive().default(50 * 1024 * 1024),
   MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(8).default(2),
 });
 
@@ -41,6 +42,7 @@ export function parseConfig(fileEnv: Vars, processEnv: Vars, overrides: Vars = {
     logLevel: env.LOG_LEVEL,
     maxFileSize: env.MAX_FILE_SIZE,
     maxConcurrentJobs: env.MAX_CONCURRENT_JOBS,
+    maxDownloadSize: env.MAX_DOWNLOAD_SIZE,
   };
 }
 

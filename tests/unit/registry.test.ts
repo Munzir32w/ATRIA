@@ -23,6 +23,6 @@ describe('registry', () => {
     expect(() => new CommandRegistry().register(fake('a', ['x']), fake('b', ['x']))).toThrow(/ganda/);
   });
   it('command bawaan terdaftar tanpa bentrok', () => {
-    expect(createRegistry().all().map((c) => c.name)).toEqual(['menu', 'help', 'ping', 'runtime', 'status', 'owner', 's', 'sa']);
+    expect(createRegistry().all().map((c) => c.name)).toEqual(['menu', 'help', 'ping', 'runtime', 'status', 'owner', 's', 'sa', 'ttdl', 'fbdl', 'igdl']);
   });
 });

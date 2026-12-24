@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { toVisualizer, toVoiceNote } from '../../services/audio/index.js';
+import { toStickerSound, toVisualizer, toVoiceNote } from '../../services/audio/index.js';
 import { probe, type Probe } from '../../services/media/ffmpeg.js';
 import { saveStream, tooBig, withTempDir } from '../../services/media/files.js';
 import { IMAGE_DEMUXERS, sniffFile, type Demuxer } from '../../services/media/sniff.js';
@@ -17,7 +17,7 @@ interface Input {
 }
 
 /** Alur bersama: cari media, antre, unduh, validasi, proses, bersihkan. */
-async function processMedia(ctx: CommandContext, usage: string, work: (input: Input) => Promise<void>): Promise<void> {
+async function processMedia(ctx: CommandContext, usage: string, work: (input: Input) => Promise<string | void>): Promise<void> {
   const source = findMedia(ctx.message);
   if (!source) {
     await ctx.reply(usage);
@@ -29,14 +29,14 @@ async function processMedia(ctx: CommandContext, usage: string, work: (input: In
 
   await ctx.queue.run(ctx.sender, async (signal) => {
     const key = await ctx.reply('Tunggu sebentar yaa~ aku proses dulu 🐱✨');
-    await withTempDir(tempDir, async (dir) => {
+    const note = await withTempDir(tempDir, async (dir) => {
       const path = join(dir, 'input');
       await saveStream(await ctx.download(source.message, signal), path, maxFileSize, signal);
       const demuxer = await sniffFile(path);
       if (!demuxer) throw new UserError('Format itu belum bisa aku proses nih (stiker animasi dan HEIC juga belum)~');
-      await work({ path, dir, demuxer, info: await probe(demuxer, path, signal), signal });
+      return work({ path, dir, demuxer, info: await probe(demuxer, path, signal), signal });
     });
-    if (key) await ctx.edit(key, 'Yatta! Berhasil~ ✨');
+    if (key) await ctx.edit(key, `Yatta! Berhasil~ ✨${note ? `\n${note}` : ''}`);
   });
 }
 
@@ -51,31 +51,37 @@ export const sticker: Command = {
     const usage = `Kirim gambar/video dengan caption ${ctx.config.prefix}s, atau balas medianya yaa~ 🌸`;
     await processMedia(ctx, usage, async ({ demuxer, path, dir, info, signal }) => {
       if (!info.hasVideo) throw new UserError('Itu bukan gambar atau video nih~');
-      const convert = IMAGE_DEMUXERS.has(demuxer) ? imageToSticker : videoToSticker;
-      await ctx.send({ sticker: await convert(demuxer, path, dir, signal) });
+      if (IMAGE_DEMUXERS.has(demuxer)) await ctx.send({ sticker: await imageToSticker(demuxer, path, dir, signal) });
+      else await ctx.send({ sticker: (await videoToSticker(demuxer, path, dir, signal)).sticker });
     });
   },
 };
 
+const SOUND_SECONDS = 10;
+
 export const soundAudio: Command = {
   name: 'sa',
   category: 'STICKER',
-  description: 'Audio jadi voice note, atau stiker gelombang (.sa viz)',
-  usage: 'sa [viz] (balas audio)',
+  description: 'Stiker bersuara dari video atau audio (.sa vn = voice note)',
+  usage: 'sa [vn] (balas video/audio, atau jadi caption video)',
   permission: 'all',
   async run(ctx) {
-    const visual = ['viz', 'v', 'visual'].includes(ctx.args[0]?.toLowerCase() ?? '');
-    const usage = `Balas audionya dengan ${ctx.config.prefix}sa (voice note) atau ${ctx.config.prefix}sa viz (stiker gelombang) yaa~`;
+    const { prefix } = ctx.config;
+    const voiceNote = ctx.args[0]?.toLowerCase() === 'vn';
+    const usage = `Kirim video dengan caption ${prefix}sa, atau balas video/audio dengan ${prefix}sa yaa~ 🎵`;
     await processMedia(ctx, usage, async ({ demuxer, path, dir, info, signal }) => {
-      if (!info.hasAudio) throw new UserError('Aku tidak menemukan suara di file itu~');
-      if (visual) {
-        await ctx.send({ sticker: await toVisualizer(demuxer, path, dir, signal) });
+      if (!info.hasAudio) throw new UserError(`Tidak ada suaranya nih~ Kalau mau stiker biasa pakai ${prefix}s yaa!`);
+      if (voiceNote) {
+        const note = await toVoiceNote(demuxer, path, dir, signal);
+        // `waveform` dibaca Baileys tetapi belum ada di tipenya.
+        const content = { audio: note.audio, ptt: true, mimetype: 'audio/ogg; codecs=opus', seconds: note.seconds, waveform: note.waveform };
+        await ctx.send(content);
         return;
       }
-      const note = await toVoiceNote(demuxer, path, dir, signal);
-      // `waveform` dibaca Baileys tetapi belum ada di tipenya.
-      const content = { audio: note.audio, ptt: true, mimetype: 'audio/ogg; codecs=opus', seconds: note.seconds, waveform: note.waveform };
-      await ctx.send(content);
+      const make = info.hasVideo && !IMAGE_DEMUXERS.has(demuxer) ? videoToSticker : toVisualizer;
+      const { sticker, seconds } = await make(demuxer, path, dir, signal, SOUND_SECONDS);
+      await ctx.send({ sticker, sound: await toStickerSound(demuxer, path, dir, seconds, signal) });
+      if (info.duration > seconds + 0.5) return `(aku ambil ${seconds} detik pertama yaa~)`;
     });
   },
 };

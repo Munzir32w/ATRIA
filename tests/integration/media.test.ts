@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AnyMessageContent, WAMessage } from 'baileys';
+import { generateWAMessageContent, type AnyMessageContent, type WAMessage } from 'baileys';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRegistry } from '../../src/commands/index.js';
@@ -75,6 +75,8 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     for (const name of ['tone.mp3', 'tone.m4a', 'tone.wav', 'tone.ogg', 'tone.opus']) {
       make(name, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3');
     }
+    make('long.mp3', '-f', 'lavfi', '-i', 'anoisesrc=color=pink:duration=25');
+    make('silent.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:d=2', '-pix_fmt', 'yuv420p');
     writeFileSync(file('evil.mp4'), '#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n');
     writeFileSync(file('broken.png'), Buffer.from('\x89PNG\r\n\x1a\nsampah sampah', 'latin1'));
   }, 60_000);
@@ -110,8 +112,8 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     expect(textsOf(sent)).toContain('kebesaran');
   }, 110_000);
 
-  it.each(['tone.mp3', 'tone.m4a', 'tone.wav', 'tone.ogg', 'tone.opus', 'clip.mp4'])('.sa %s menjadi voice note Opus', async (name) => {
-    const note = (await send('.sa', name, 'audioMessage')).find((c) => 'audio' in c)!;
+  it.each(['tone.mp3', 'tone.m4a', 'tone.wav', 'tone.ogg', 'tone.opus', 'clip.mp4'])('.sa vn %s menjadi voice note Opus', async (name) => {
+    const note = (await send('.sa vn', name, 'audioMessage')).find((c) => 'audio' in c)!;
     expect(note).toMatchObject({ ptt: true, mimetype: 'audio/ogg; codecs=opus' });
     expect((note.audio as Buffer).toString('latin1', 0, 4)).toBe('OggS');
     expect((note.audio as Buffer).includes('OpusHead')).toBe(true);
@@ -120,10 +122,41 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     expect(Math.max(...(note.waveform as Uint8Array))).toBe(100);
   });
 
-  it('.sa viz: stiker gelombang animasi', async () => {
-    const data = stickerOf(await send('.sa viz', 'tone.mp3', 'audioMessage'));
-    expect(webp(data)).toMatchObject({ width: 512, height: 512, animated: true });
-    expect(data.length).toBeLessThanOrEqual(ANIMATED_LIMIT);
+  /** Lewatkan hasil ke pipeline kirim Baileys asli (upload dipalsukan). */
+  const throughBaileys = (content: AnyMessageContent) =>
+    generateWAMessageContent(content, {
+      jid: '6281234567890@s.whatsapp.net',
+      upload: async () => ({ mediaUrl: 'https://mmg.whatsapp.net/x', directPath: '/x' }),
+    });
+
+  it.each([
+    ['video', 'clip.mp4', 'videoMessage', 8],
+    ['audio saja', 'tone.mp3', 'audioMessage', 3],
+    ['audio panjang', 'long.mp3', 'audioMessage', 10],
+  ])('.sa %s: stiker animasi bersuara yang diterima Baileys', async (_label, name, type, seconds) => {
+    const sent = await send('.sa', name, type);
+    const content = sent.find((c) => 'sticker' in c)!;
+    const sticker = content.sticker as Buffer;
+    const sound = content.sound as Buffer;
+    expect(webp(sticker)).toMatchObject({ width: 512, height: 512, animated: true });
+    expect(sticker.length).toBeLessThanOrEqual(ANIMATED_LIMIT);
+    expect(sound.includes('OpusHead')).toBe(true);
+    expect(sound.length).toBeLessThanOrEqual(1_000_000);
+    const message = await throughBaileys(content as unknown as AnyMessageContent);
+    const inner = message.audioStickerMessage?.message?.stickerMessage;
+    expect(inner?.isAnimated).toBe(true);
+    expect(inner?.audioMessage?.seconds).toBeGreaterThanOrEqual(seconds);
+    expect(inner?.audioMessage?.seconds).toBeLessThanOrEqual(11);
+  }, 90_000);
+
+  it('.sa memberi tahu kalau audionya dipotong', async () => {
+    expect(textsOf(await send('.sa', 'long.mp3', 'audioMessage'))).toContain('10 detik pertama');
+  }, 60_000);
+
+  it('.sa pada video tanpa suara menyarankan .s', async () => {
+    const sent = await send('.sa', 'silent.mp4', 'videoMessage');
+    expect(stickerOf(sent)).toBeUndefined();
+    expect(textsOf(sent)).toContain('Tidak ada suaranya');
   });
 
   it('menolak playlist menyamar, file rusak, dan jenis yang salah', async () => {
@@ -131,7 +164,7 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     expect(textsOf(await send('.sa', 'evil.mp4'))).toContain('belum bisa');
     expect(textsOf(await send('.s', 'broken.png'))).toMatch(/rusak|error/);
     expect(textsOf(await send('.s', 'tone.mp3'))).toContain('bukan gambar');
-    expect(textsOf(await send('.sa', 'wide.png'))).toContain('tidak menemukan suara');
+    expect(textsOf(await send('.sa', 'wide.png'))).toContain('Tidak ada suaranya');
   });
 
   it('batas ukuran dihitung dari byte asli, bukan klaim pengirim', async () => {

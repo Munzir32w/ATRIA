@@ -42,20 +42,22 @@ export interface Probe {
   /** Ada gambar bergerak/diam (sampul lagu tidak dihitung). */
   hasVideo: boolean;
   hasAudio: boolean;
+  videoCodec?: string;
+  audioCodec?: string;
   duration: number;
 }
 
 export async function probe(demuxer: Demuxer, path: string, signal: AbortSignal): Promise<Probe> {
   let json: string;
   try {
-    const args = ['-v', 'error', '-show_entries', 'stream=codec_type,width,height:stream_disposition=attached_pic:format=duration', '-of', 'json'];
+    const args = ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height:stream_disposition=attached_pic:format=duration', '-of', 'json'];
     json = (await run('ffprobe', [...args, ...input(demuxer, path)], signal)).toString();
   } catch (error) {
     if (error instanceof UserError) throw error;
     throw new UserError('Filenya rusak atau tidak bisa aku baca nih~');
   }
   const data = JSON.parse(json) as {
-    streams?: { codec_type?: string; width?: number; height?: number; disposition?: { attached_pic?: number } }[];
+    streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number; disposition?: { attached_pic?: number } }[];
     format?: { duration?: string };
   };
   const streams = data.streams ?? [];
@@ -66,6 +68,8 @@ export async function probe(demuxer: Demuxer, path: string, signal: AbortSignal)
   return {
     hasVideo: videos.length > 0,
     hasAudio: streams.some((s) => s.codec_type === 'audio'),
+    videoCodec: videos[0]?.codec_name,
+    audioCodec: streams.find((s) => s.codec_type === 'audio')?.codec_name,
     duration: Number(data.format?.duration) || 0,
   };
 }

@@ -36,21 +36,37 @@ export async function toVoiceNote(demuxer: Demuxer, path: string, dir: string, s
   return { audio: await readFile(output), seconds: Math.max(1, Math.ceil(duration)), waveform: toWaveform(pcm) };
 }
 
-/** Animasi gelombang dari 6 detik pertama. Ini stiker gambar, bukan stiker bersuara. */
-export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal): Promise<Buffer> {
+/** Animasi gelombang sebagai gambar stiker untuk input yang hanya audio. */
+export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, maxSeconds: number) {
   const output = join(dir, 'visual.webp');
-  // draw=full: mode bawaan menumpuk warna sampai meluap (pink jadi biru).
-  const filter =
-    '[0:a:0]aformat=channel_layouts=mono,showwaves=s=512x320:mode=cline:draw=full:rate=12:scale=sqrt:colors=0xFF5FA2,' +
-    'format=rgba,colorkey=black:0.01:0,pad=512:512:0:(oh-ih)/2:color=black@0[v]';
-  await ffmpeg(
-    demuxer,
-    path,
-    ['-filter_complex', filter, '-map', '[v]', '-c:v', 'libwebp_anim', '-pix_fmt', 'yuva420p', '-quality', '50', '-loop', '0', output],
-    signal,
-    ['-t', '6'],
-  );
-  const data = await readFile(output);
-  if (data.length > ANIMATED_LIMIT) throw new UserError('Visualisasinya kebesaran buat stiker~');
-  return data;
+  const presets = [
+    { share: 1, fps: 10, quality: 40 },
+    { share: 1, fps: 8, quality: 15 },
+    { share: 0.7, fps: 8, quality: 5 },
+    { share: 0.5, fps: 6, quality: 5 },
+  ];
+  for (const { share, fps, quality } of presets) {
+    const seconds = Math.ceil(maxSeconds * share);
+    // draw=full: mode bawaan menumpuk warna sampai meluap (pink jadi biru).
+    const filter =
+      `[0:a:0]aformat=channel_layouts=mono,showwaves=s=512x320:mode=cline:draw=full:rate=${fps}:scale=sqrt:colors=0xFF5FA2,` +
+      'format=rgba,colorkey=black:0.01:0,pad=512:512:0:(oh-ih)/2:color=black@0[v]';
+    await ffmpeg(
+      demuxer,
+      path,
+      ['-filter_complex', filter, '-map', '[v]', '-c:v', 'libwebp_anim', '-pix_fmt', 'yuva420p', '-quality', String(quality), '-loop', '0', output],
+      signal,
+      ['-t', String(seconds)],
+    );
+    const sticker = await readFile(output);
+    if (sticker.length <= ANIMATED_LIMIT) return { sticker, seconds };
+  }
+  throw new UserError('Visualisasinya kebesaran buat stiker~');
+}
+
+/** Suara stiker: Ogg Opus, sepanjang animasinya (WhatsApp membatasi 30 detik dan 1 MB). */
+export async function toStickerSound(demuxer: Demuxer, path: string, dir: string, seconds: number, signal: AbortSignal) {
+  const output = join(dir, 'sound.ogg');
+  await ffmpeg(demuxer, path, ['-map', '0:a:0', '-vn', '-c:a', 'libopus', '-b:a', '96k', output], signal, ['-t', String(seconds)]);
+  return readFile(output);
 }

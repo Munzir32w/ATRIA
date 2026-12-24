@@ -8,13 +8,13 @@ Bot WhatsApp berbasis [Baileys](https://github.com/WhiskeySockets/Baileys) denga
 
 | Fase | Isi | Status |
 |---|---|---|
-| 1 | Koneksi (QR / pairing code), sesi, reconnect, dashboard, command umum | ✅ Kode selesai. Tautan ke WhatsApp asli **belum diuji** |
-| 2 | `.s`, `.sa` | ✅ Kode selesai, diuji dengan FFmpeg. Di WhatsApp asli **belum diuji** |
-| 3 | `.ttdl`, `.fbdl`, `.igdl` | ⬜ Belum |
-| 4 | Queue, rate limit, audit keamanan | ⬜ Belum |
+| 1 | Koneksi (QR / pairing code), sesi, reconnect, dashboard, command umum | ✅ Pairing code sudah jalan di WhatsApp asli. QR belum diuji |
+| 2 | `.s`, `.sa` | ✅ `.sa vn` sudah jalan di WhatsApp asli. Stiker bersuara baru diuji otomatis |
+| 3 | `.ttdl`, `.fbdl`, `.igdl` | ✅ Kode selesai. Ke TikTok/Facebook/Instagram asli **belum diuji** |
+| 4 | Rate limit, audit keamanan (antrean media sudah ada) | ⬜ Belum |
 | 5 | Script instalasi, PM2, systemd, backup sesi | ⬜ Belum |
 
-Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa`
+Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl` `.fbdl` `.igdl`
 
 ## Stiker dan audio
 
@@ -22,27 +22,41 @@ Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa`
 |---|---|
 | Gambar (JPG, PNG, WebP) dengan caption `.s`, atau balas dengan `.s` | Stiker 512×512, transparansi dipertahankan |
 | Video / GIF dengan `.s` | Stiker animasi dari maksimal 6 detik pertama |
-| Balas audio dengan `.sa` | Voice note (OGG/Opus), maksimal 10 menit |
-| Balas audio dengan `.sa viz` | Stiker animasi gelombang dari 6 detik pertama |
+| Video dengan caption `.sa`, atau balas video dengan `.sa` | **Stiker bersuara**: animasi dan suara videonya, maksimal 10 detik |
+| Balas audio dengan `.sa` | Stiker bersuara dengan animasi gelombang, maksimal 10 detik |
+| Balas audio/video dengan `.sa vn` | Voice note, maksimal 10 menit |
 
-- Pesan audio WhatsApp tidak bisa diberi caption, jadi untuk audio gunakan balasan (atau kirim sebagai dokumen dengan caption `.sa`).
-- `.sa viz` menghasilkan stiker gambar, bukan stiker bersuara.
-- Batas ukuran file `MAX_FILE_SIZE` (bawaan 16 MB). Pekerjaan bersamaan `MAX_CONCURRENT_JOBS` (bawaan 2), satu per pengguna. Di HP kecil, set ke 1.
-- Media sekali lihat yang dibalas tidak diproses.
-- Stiker animasi dan HEIC belum bisa dipakai sebagai input.
+- Stiker bersuara hanya tampil di WhatsApp versi baru. Versi lama tidak menampilkan pesannya, suaranya hilang kalau diteruskan, dan tidak bisa dikirim ke status atau saluran.
+- Pesan audio WhatsApp tidak bisa diberi caption, jadi untuk audio gunakan balasan.
+- Media sekali lihat yang dibalas tidak diproses. Stiker animasi dan HEIC belum bisa dipakai sebagai input.
+
+## Downloader
+
+| Command | Singkatan | Contoh link |
+|---|---|---|
+| `.ttdl <link>` | `.tt` | `tiktok.com/@user/video/…`, `vt.tiktok.com/…` |
+| `.fbdl <link>` | `.fb` | `facebook.com/watch/?v=…`, `/reel/…`, `/share/…`, `fb.watch/…` |
+| `.igdl <link>` | `.ig` | `instagram.com/reel/…`, `/p/…` |
+
+Link juga bisa diambil dari pesan yang dibalas. Hanya video publik: tanpa login dan tanpa cookie, jadi sebagian konten (terutama Instagram) bisa ditolak platformnya. Slideshow foto belum didukung, dan dari satu postingan berisi banyak video hanya yang pertama diambil. Unduh hanya konten yang boleh kamu pakai.
+
+Batas: `MAX_DOWNLOAD_SIZE` (bawaan 50 MB). `MAX_FILE_SIZE` (bawaan 16 MB) untuk media yang dikirim ke bot. `MAX_CONCURRENT_JOBS` (bawaan 2, satu per pengguna; di HP kecil set ke 1).
 
 ## Kebutuhan
 
 - Node.js 22.13 atau lebih baru (tes lolos di Node 22, 24, dan 26)
 - pnpm 11
-- FFmpeg dengan libwebp dan libopus (untuk `.s` dan `.sa`). yt-dlp baru dipakai mulai Fase 3.
+- FFmpeg dengan libwebp, libopus, dan libx264 (untuk stiker, audio, dan video)
+- yt-dlp versi terbaru (untuk downloader)
 
 ## VPS (Ubuntu / Debian)
 
 Pasang Node.js LTS (24 atau 26) lewat [nvm](https://github.com/nvm-sh/nvm) atau [nodejs.org](https://nodejs.org/en/download), lalu:
 
 ```bash
-sudo apt update && sudo apt install -y git ffmpeg
+sudo apt update && sudo apt install -y git ffmpeg curl
+sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o /usr/local/bin/yt-dlp
+sudo chmod a+rx /usr/local/bin/yt-dlp
 npm install -g pnpm@11
 git clone https://github.com/Munzir32w/ATRIA.git && cd ATRIA
 cp .env.example .env && nano .env
@@ -94,6 +108,17 @@ pnpm start
 - Matikan optimasi baterai untuk Termux. Android 12+ kadang tetap mematikan proses latar belakang.
 - Pairing code lebih praktis kalau bot dan WhatsApp ada di HP yang sama (QR tidak bisa dipindai dari layar sendiri).
 
+## Memperbarui
+
+```bash
+cd ~/ATRIA
+git pull
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+Lalu restart bot (sesi tersimpan, tidak perlu menautkan ulang). Kalau jalan di tmux, buka terminal baru: `tmux kill-session -t atria`, lalu `tmux new -s atria` dan `pnpm start`. Perbarui yt-dlp secara berkala dengan `sudo yt-dlp -U` (Termux: `pkg upgrade python-yt-dlp`); platform sering berubah.
+
 ## Menautkan WhatsApp
 
 Saat pertama dijalankan, pilih:
@@ -121,17 +146,17 @@ sqlite3 data/atria.db "INSERT OR REPLACE INTO settings VALUES ('PREFIX','!')"   
 ```bash
 pnpm test              # semua tes
 pnpm test:unit
-pnpm test:integration  # sesi di disk, reconnect ke server lokal, konversi FFmpeg
+pnpm test:integration  # sesi di disk, reconnect, FFmpeg, yt-dlp ke server lokal
 pnpm typecheck
 ```
 
-Tes tidak menghubungi WhatsApp. Lolos tes **bukan** bukti QR, pairing code, balas pesan, dan kirim stiker berjalan di akun asli. Tes media dilewati kalau FFmpeg tidak terpasang.
+Tes tidak menghubungi WhatsApp. Lolos tes **bukan** bukti QR, pairing code, balas pesan, dan kirim stiker berjalan di akun asli. Tes media dan unduhan dilewati kalau FFmpeg atau yt-dlp tidak terpasang.
 
 ```
 src/
   core/       bot, koneksi, auth, login, event pesan, lifecycle
-  commands/   registry, parser, command umum dan stiker
-  services/   media (unduh, deteksi format, FFmpeg), stiker, audio
+  commands/   registry, parser, command umum, stiker, downloader
+  services/   media (deteksi format, FFmpeg), stiker, audio, downloader
   queue/      pembatas pekerjaan media
   config/     validasi .env
   database/   SQLite (node:sqlite)

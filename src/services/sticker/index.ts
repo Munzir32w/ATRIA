@@ -20,15 +20,18 @@ export async function imageToSticker(demuxer: Demuxer, path: string, dir: string
   throw new UserError('Gambarnya terlalu rumit, hasilnya masih kebesaran buat stiker~');
 }
 
-export async function videoToSticker(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal): Promise<Buffer> {
+/** Mengembalikan stiker dan durasi yang benar-benar dipakai (untuk menyamakan suara). */
+export async function videoToSticker(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, maxSeconds = 6) {
   const output = join(dir, 'sticker.webp');
+  // Diturunkan bertahap sampai muat di 500 KB.
   const presets = [
-    { seconds: 6, fps: 15, quality: 60 },
-    { seconds: 6, fps: 12, quality: 40 },
-    { seconds: 5, fps: 10, quality: 25 },
-    { seconds: 4, fps: 8, quality: 10 },
+    { share: 1, fps: 15, quality: 60 },
+    { share: 1, fps: 12, quality: 40 },
+    { share: 0.8, fps: 10, quality: 25 },
+    { share: 0.65, fps: 8, quality: 10 },
   ];
-  for (const { seconds, fps, quality } of presets) {
+  for (const { share, fps, quality } of presets) {
+    const seconds = Math.ceil(maxSeconds * share);
     await ffmpeg(
       demuxer,
       path,
@@ -36,8 +39,8 @@ export async function videoToSticker(demuxer: Demuxer, path: string, dir: string
       signal,
       ['-t', String(seconds)],
     );
-    const data = await readFile(output);
-    if (data.length <= ANIMATED_LIMIT) return data;
+    const sticker = await readFile(output);
+    if (sticker.length <= ANIMATED_LIMIT) return { sticker, seconds };
   }
   throw new UserError('Videonya terlalu ramai, hasilnya masih kebesaran. Coba potong lebih pendek yaa~');
 }
