@@ -1,6 +1,6 @@
 import { UserError } from '../utils/errors.js';
 
-const JOB_TIMEOUT_MS = 120_000;
+const JOB_TIMEOUT_MS = 180_000;
 
 /** Membatasi pekerjaan media: N berjalan bersamaan, satu per pengguna, antrean terbatas. */
 export class JobQueue {

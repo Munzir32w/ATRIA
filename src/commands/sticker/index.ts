@@ -57,7 +57,7 @@ export const sticker: Command = {
   },
 };
 
-const SOUND_SECONDS = 10;
+const SOUND_SECONDS = 30; // batas WhatsApp untuk suara stiker
 
 export const soundAudio: Command = {
   name: 'sa',
@@ -78,10 +78,11 @@ export const soundAudio: Command = {
         await ctx.send(content);
         return;
       }
+      const seconds = Math.min(Math.ceil(info.duration) || SOUND_SECONDS, SOUND_SECONDS);
       const make = info.hasVideo && !IMAGE_DEMUXERS.has(demuxer) ? videoToSoundSticker : toVisualizer;
-      const { sticker, seconds } = await make(demuxer, path, dir, signal, SOUND_SECONDS);
+      const { sticker, px } = await make(demuxer, path, dir, signal, seconds);
       const sound = await toStickerSound(demuxer, path, dir, seconds, signal);
-      await ctx.send({ sticker, sound, width: 512, height: 512 });
+      await ctx.send({ sticker, sound, width: px, height: px });
       if (info.duration > seconds + 0.5) return `(aku ambil ${seconds} detik pertama yaa~)`;
     });
   },

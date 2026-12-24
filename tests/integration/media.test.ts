@@ -76,7 +76,8 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     for (const name of ['tone.mp3', 'tone.m4a', 'tone.wav', 'tone.ogg', 'tone.opus']) {
       make(name, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3');
     }
-    make('long.mp3', '-f', 'lavfi', '-i', 'anoisesrc=color=pink:duration=25');
+    make('long.mp3', '-f', 'lavfi', '-i', 'anoisesrc=color=pink:duration=40');
+    make('long.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=360x450:r=30:d=40', '-f', 'lavfi', '-i', 'sine=d=40', '-shortest', '-pix_fmt', 'yuv420p');
     make('silent.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:d=2', '-pix_fmt', 'yuv420p');
     writeFileSync(file('evil.mp4'), '#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n');
     writeFileSync(file('broken.png'), Buffer.from('\x89PNG\r\n\x1a\nsampah sampah', 'latin1'));
@@ -133,26 +134,32 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
   it.each([
     ['video', 'clip.mp4', 'videoMessage', 8],
     ['audio saja', 'tone.mp3', 'audioMessage', 3],
-    ['audio panjang', 'long.mp3', 'audioMessage', 10],
+    ['audio panjang', 'long.mp3', 'audioMessage', 30],
+    ['video panjang', 'long.mp4', 'videoMessage', 30],
   ])('.sa %s: stiker animasi bersuara yang diterima Baileys', async (_label, name, type, seconds) => {
     const sent = await send('.sa', name, type);
     const content = sent.find((c) => 'sticker' in c)!;
     const sticker = content.sticker as Buffer;
     const sound = content.sound as Buffer;
-    expect(webp(sticker)).toMatchObject({ width: 512, height: 512, animated: true });
+    const canvas = webp(sticker);
+    expect(canvas.animated).toBe(true);
+    expect(canvas.width).toBe(canvas.height);
+    expect(canvas.width).toBeGreaterThanOrEqual(256);
+    // Klip pendek tidak boleh turun resolusi.
+    if (seconds <= 10) expect(canvas.width).toBe(512);
     expect(sticker.length).toBeLessThanOrEqual(SOUND_STICKER_LIMIT);
     expect(sound.includes('OpusHead')).toBe(true);
     expect(sound.length).toBeLessThanOrEqual(1_000_000);
     const message = await throughBaileys(content as unknown as AnyMessageContent);
     const inner = message.audioStickerMessage?.message?.stickerMessage;
-    expect(inner).toMatchObject({ isAnimated: true, width: 512, height: 512 });
+    expect(inner).toMatchObject({ isAnimated: true, width: canvas.width, height: canvas.height });
     expect(inner?.audioMessage?.seconds).toBeGreaterThanOrEqual(seconds);
-    expect(inner?.audioMessage?.seconds).toBeLessThanOrEqual(11);
-  }, 90_000);
+    expect(inner?.audioMessage?.seconds).toBeLessThanOrEqual(Math.min(seconds + 1, 30));
+  }, 150_000);
 
   it('.sa memberi tahu kalau audionya dipotong', async () => {
-    expect(textsOf(await send('.sa', 'long.mp3', 'audioMessage'))).toContain('10 detik pertama');
-  }, 60_000);
+    expect(textsOf(await send('.sa', 'long.mp3', 'audioMessage'))).toContain('30 detik pertama');
+  }, 150_000);
 
   it('.sa pada video tanpa suara menyarankan .s', async () => {
     const sent = await send('.sa', 'silent.mp4', 'videoMessage');

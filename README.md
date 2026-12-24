@@ -22,10 +22,11 @@ Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl
 |---|---|
 | Gambar (JPG, PNG, WebP) dengan caption `.s`, atau balas dengan `.s` | Stiker 512×512, transparansi dipertahankan |
 | Video / GIF dengan `.s` | Stiker animasi dari maksimal 6 detik pertama |
-| Video dengan caption `.sa`, atau balas video dengan `.sa` | **Stiker bersuara**: animasi dan suara videonya, maksimal 10 detik |
-| Balas audio dengan `.sa` | Stiker bersuara dengan animasi gelombang, maksimal 10 detik |
+| Video dengan caption `.sa`, atau balas video dengan `.sa` | **Stiker bersuara**: animasi dan suara videonya, maksimal 30 detik |
+| Balas audio dengan `.sa` | Stiker bersuara dengan animasi gelombang, maksimal 30 detik |
 | Balas audio/video dengan `.sa vn` | Voice note, maksimal 10 menit |
 
+- Klip panjang diberi fps dan resolusi lebih rendah (bisa turun sampai 256 px) supaya muat; klip pendek tetap 512 px.
 - Gambar stiker bersuara boleh sampai 950 KB; suaranya Opus 96 kbps mengikuti kanal aslinya (stereo tetap stereo). Batas ukuran mengikuti [Ryzumi-WABot-V2](https://github.com/ShirokamiRyzen/Ryzumi-WABot-V2) (MIT).
 - Stiker bersuara hanya tampil di WhatsApp versi baru. Versi lama tidak menampilkan pesannya, suaranya hilang kalau diteruskan, dan tidak bisa dikirim ke status atau saluran.
 - Pesan audio WhatsApp tidak bisa diberi caption, jadi untuk audio gunakan balasan.

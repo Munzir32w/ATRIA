@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { UserError } from '../../utils/errors.js';
 import { ffmpeg, probe } from '../media/ffmpeg.js';
 import type { Demuxer } from '../media/sniff.js';
-import { SOUND_STICKER_LIMIT } from '../sticker/index.js';
+import { firstThatFits, SOUND_STICKER_LIMIT, type Preset } from '../sticker/index.js';
 
 const MAX_VOICE_SECONDS = 600;
 const BARS = 64;
@@ -37,21 +37,22 @@ export async function toVoiceNote(demuxer: Demuxer, path: string, dir: string, s
 }
 
 /** Animasi gelombang sebagai gambar stiker untuk input yang hanya audio. */
-export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, maxSeconds: number) {
+const WAVE_PRESETS: Preset[] = [
+  { px: 512, fps: 12, quality: 60 },
+  { px: 512, fps: 10, quality: 40 },
+  { px: 512, fps: 8, quality: 20 },
+  { px: 384, fps: 6, quality: 10 },
+  { px: 320, fps: 5, quality: 10 },
+  { px: 256, fps: 4, quality: 5 },
+];
+
+export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, seconds: number) {
   const output = join(dir, 'visual.webp');
-  const presets = [
-    { share: 1, fps: 12, quality: 60 },
-    { share: 1, fps: 10, quality: 40 },
-    { share: 1, fps: 8, quality: 15 },
-    { share: 0.7, fps: 8, quality: 5 },
-    { share: 0.5, fps: 6, quality: 5 },
-  ];
-  for (const { share, fps, quality } of presets) {
-    const seconds = Math.ceil(maxSeconds * share);
+  const { sticker, preset } = await firstThatFits(WAVE_PRESETS, seconds <= 10 ? 0 : 2, SOUND_STICKER_LIMIT, async ({ px, fps, quality }) => {
     // draw=full: mode bawaan menumpuk warna sampai meluap (pink jadi biru).
     const filter =
-      `[0:a:0]aformat=channel_layouts=mono,showwaves=s=512x320:mode=cline:draw=full:rate=${fps}:scale=sqrt:colors=0xFF5FA2,` +
-      'format=rgba,colorkey=black:0.01:0,pad=512:512:0:(oh-ih)/2:color=black@0[v]';
+      `[0:a:0]aformat=channel_layouts=mono,showwaves=s=${px}x${(px * 5) / 8}:mode=cline:draw=full:rate=${fps}:scale=sqrt:colors=0xFF5FA2,` +
+      `format=rgba,colorkey=black:0.01:0,pad=${px}:${px}:0:(oh-ih)/2:color=black@0[v]`;
     await ffmpeg(
       demuxer,
       path,
@@ -59,15 +60,18 @@ export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, 
       signal,
       ['-t', String(seconds)],
     );
-    const sticker = await readFile(output);
-    if (sticker.length <= SOUND_STICKER_LIMIT) return { sticker, seconds };
-  }
-  throw new UserError('Visualisasinya kebesaran buat stiker~');
+    return readFile(output);
+  });
+  return { sticker, px: preset.px };
 }
 
 /** Suara stiker: Ogg Opus, sepanjang animasinya (WhatsApp membatasi 30 detik dan 1 MB). */
 export async function toStickerSound(demuxer: Demuxer, path: string, dir: string, seconds: number, signal: AbortSignal) {
   const output = join(dir, 'sound.ogg');
-  await ffmpeg(demuxer, path, ['-map', '0:a:0', '-vn', '-c:a', 'libopus', '-b:a', '96k', output], signal, ['-t', String(seconds)]);
+  await ffmpeg(demuxer, path, ['-map', '0:a:0', '-vn', '-c:a', 'libopus', '-b:a', '96k', output], signal, [
+    // Sedikit di bawah 30: Baileys menolak suara yang lewat walau hanya beberapa milidetik.
+    '-t',
+    String(Math.min(seconds, 29.9)),
+  ]);
   return readFile(output);
 }
