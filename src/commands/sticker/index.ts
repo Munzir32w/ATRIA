@@ -80,10 +80,16 @@ export const soundAudio: Command = {
       }
       const seconds = Math.min(Math.ceil(info.duration) || SOUND_SECONDS, SOUND_SECONDS);
       const make = info.hasVideo && !IMAGE_DEMUXERS.has(demuxer) ? videoToSoundSticker : toVisualizer;
-      const { sticker, px } = await make(demuxer, path, dir, signal, seconds);
+      const milliseconds = Math.round(Math.min(info.duration || seconds, seconds) * 1000);
+      const { sticker, px, fps } = await make(demuxer, path, dir, signal, seconds, milliseconds);
       const sound = await toStickerSound(demuxer, path, dir, seconds, signal);
       await ctx.send({ sticker, sound, width: px, height: px });
-      if (info.duration > seconds + 0.5) return `(aku ambil ${seconds} detik pertama yaa~)`;
+      const notes = [
+        info.duration > seconds + 0.5 ? `(aku ambil ${seconds} detik pertama yaa~)` : '',
+        // Video ramai: beri tahu apa yang diturunkan supaya muat.
+        make === videoToSoundSticker && (px < 512 || fps < 15) ? `(gambarnya ramai, jadi ${px}px ${fps}fps supaya muat)` : '',
+      ];
+      return notes.filter(Boolean).join('\n');
     });
   },
 };

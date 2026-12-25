@@ -82,6 +82,12 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     }
     make('long.mp3', '-f', 'lavfi', '-i', 'anoisesrc=color=pink:duration=40');
     make('long.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=360x450:r=30:d=40', '-f', 'lavfi', '-i', 'sine=d=40', '-shortest', '-pix_fmt', 'yuv420p');
+    // 3 detik bergerak lalu 5 detik diam.
+    make('hold.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=320x320:r=30:d=3', '-f', 'lavfi', '-i', 'color=blue:s=320x320:r=30:d=5', '-f', 'lavfi', '-i', 'sine=d=8',
+      '-filter_complex', '[0][1]concat=n=2:v=1[v]', '-map', '[v]', '-map', '2:a', '-pix_fmt', 'yuv420p');
+    // Latar diam, kotak kecil ("mulut") berganti warna tiap 0,25 detik.
+    make('mouth.mp4', '-f', 'lavfi', '-i', 'color=white:s=640x640:r=30:d=4', '-f', 'lavfi', '-i', 'sine=d=4',
+      '-vf', "drawbox=x=300:y=400:w=40:h=20:color=red:t=fill:enable='lt(mod(t,0.5),0.25)'", '-shortest', '-pix_fmt', 'yuv420p');
     make('silent.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:d=2', '-pix_fmt', 'yuv420p');
     writeFileSync(file('evil.mp4'), '#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n');
     writeFileSync(file('broken.png'), Buffer.from('\x89PNG\r\n\x1a\nsampah sampah', 'latin1'));
@@ -152,7 +158,7 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     // Klip pendek tidak boleh turun resolusi.
     if (seconds <= 10) expect(canvas.width).toBe(512);
     expect(sticker.length).toBeLessThanOrEqual(SOUND_STICKER_LIMIT);
-    expect(sound.includes('OpusHead')).toBe(true);
+    expect(sound[sound.indexOf('OpusHead') + 9]).toBe(2); // stereo
     expect(sound.length).toBeLessThanOrEqual(1_000_000);
     const message = await throughBaileys(content as unknown as AnyMessageContent);
     const inner = message.audioStickerMessage?.message?.stickerMessage;
@@ -160,6 +166,31 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     expect(inner?.audioMessage?.seconds).toBeGreaterThanOrEqual(seconds);
     expect(inner?.audioMessage?.seconds).toBeLessThanOrEqual(Math.min(seconds + 1, 30));
   }, 150_000);
+
+  /** Jumlah durasi semua frame animasi, dalam milidetik. */
+  const animationMs = (data: Buffer) => {
+    let total = 0;
+    for (let at = 12; at + 8 <= data.length; ) {
+      const size = data.readUInt32LE(at + 4);
+      if (data.toString('latin1', at, at + 4) === 'ANMF') total += data.readUIntLE(at + 20, 3);
+      at += 8 + size + (size % 2);
+    }
+    return total;
+  };
+
+  it('.sa: akhir video yang diam tidak memendekkan animasi', async () => {
+    const data = stickerOf(await send('.sa', 'hold.mp4', 'videoMessage'));
+    expect(webp(data).frames).toBeLessThan(60); // frame kembar terbuang
+    expect(animationMs(data)).toBeGreaterThanOrEqual(7_900);
+    expect(animationMs(data)).toBeLessThanOrEqual(8_200);
+  }, 90_000);
+
+  it('.sa: perubahan kecil di latar diam tidak ikut terbuang', async () => {
+    const data = stickerOf(await send('.sa', 'mouth.mp4', 'videoMessage'));
+    expect(webp(data)).toMatchObject({ width: 512 });
+    expect(webp(data).frames).toBeGreaterThanOrEqual(16); // 16 pergantian dalam 4 detik
+    expect(webp(data).frames).toBeLessThan(30);
+  }, 90_000);
 
   it('.sa memberi tahu kalau audionya dipotong', async () => {
     expect(textsOf(await send('.sa', 'long.mp3', 'audioMessage'))).toContain('30 detik pertama');

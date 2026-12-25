@@ -54,8 +54,10 @@ Lalu restart bot. Penyedia, model, prioritas, timeout, dan batas token diatur di
 | Balas audio dengan `.sa` | Stiker bersuara dengan animasi gelombang, maksimal 30 detik |
 | Balas audio/video dengan `.sa vn` | Voice note, maksimal 10 menit |
 
-- Klip panjang diberi fps dan resolusi lebih rendah (bisa turun sampai 256 px) supaya muat; klip pendek tetap 512 px.
-- Gambar stiker bersuara boleh sampai 950 KB; suaranya Opus 96 kbps mengikuti kanal aslinya (stereo tetap stereo). Batas ukuran mengikuti [Ryzumi-WABot-V2](https://github.com/ShirokamiRyzen/Ryzumi-WABot-V2) (MIT).
+- Frame kembar dibuang (anime hanya berganti gambar 8-12 kali per detik), jadi klip bergaya anime 30 detik bisa tetap 512 px 15 fps.
+- Video yang seluruh layarnya terus bergerak tetap harus diturunkan fps/resolusinya (sampai 256 px) supaya muat.
+- Suara disimpan stereo; sumber mono tetap terdengar mono.
+- Gambar stiker bersuara boleh sampai 950 KB; suaranya Opus stereo 96 kbps. Batas ukuran mengikuti [Ryzumi-WABot-V2](https://github.com/ShirokamiRyzen/Ryzumi-WABot-V2) (MIT).
 - Stiker bersuara hanya tampil di WhatsApp versi baru. Versi lama tidak menampilkan pesannya, suaranya hilang kalau diteruskan, dan tidak bisa dikirim ke status atau saluran.
 - Pesan audio WhatsApp tidak bisa diberi caption, jadi untuk audio gunakan balasan.
 - Media sekali lihat yang dibalas tidak diproses. Stiker animasi dan HEIC belum bisa dipakai sebagai input.

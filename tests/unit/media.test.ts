@@ -2,6 +2,7 @@ import type { WAMessage } from 'baileys';
 import { describe, expect, it } from 'vitest';
 import { sniff } from '../../src/services/media/sniff.js';
 import { findMedia } from '../../src/services/media/source.js';
+import { firstThatFits } from '../../src/services/sticker/index.js';
 
 const head = (text: string) => Buffer.from(text.padEnd(32, '\0'), 'latin1');
 
@@ -43,5 +44,22 @@ describe('sumber media', () => {
   it('tanpa media', () => {
     expect(findMedia(msg({ conversation: '.s' }))).toBeNull();
     expect(findMedia(reply({ conversation: 'halo' }))).toBeNull();
+  });
+});
+
+describe('pemilihan preset', () => {
+  const presets = [75, 50, 35, 25, 10].map((quality) => ({ px: 512, fps: 15, quality }));
+  const run = async (bytesAtQ50: number) => {
+    const tried: number[] = [];
+    const result = await firstThatFits(presets, 1, 950, async ({ quality }) => {
+      tried.push(quality);
+      return Buffer.alloc(Math.round((bytesAtQ50 * (0.45 + quality / 90)) / (0.45 + 50 / 90)));
+    }).catch(() => null);
+    return { tried, quality: result?.preset.quality };
+  };
+  it('melompat ke preset yang diperkirakan muat', async () => {
+    expect(await run(900)).toEqual({ tried: [50], quality: 50 });
+    expect(await run(1210)).toEqual({ tried: [50, 25], quality: 25 });
+    expect((await run(9000)).tried).toEqual([50, 10]);
   });
 });

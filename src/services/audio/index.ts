@@ -62,13 +62,13 @@ export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, 
     );
     return readFile(output);
   });
-  return { sticker, px: preset.px };
+  return { sticker, px: preset.px, fps: preset.fps };
 }
 
 /** Suara stiker: Ogg Opus, sepanjang animasinya (WhatsApp membatasi 30 detik dan 1 MB). */
 export async function toStickerSound(demuxer: Demuxer, path: string, dir: string, seconds: number, signal: AbortSignal) {
   const output = join(dir, 'sound.ogg');
-  await ffmpeg(demuxer, path, ['-map', '0:a:0', '-vn', '-c:a', 'libopus', '-b:a', '96k', output], signal, [
+  await ffmpeg(demuxer, path, ['-map', '0:a:0', '-vn', '-ac', '2', '-c:a', 'libopus', '-b:a', '96k', output], signal, [
     // Sedikit di bawah 30: Baileys menolak suara yang lewat walau hanya beberapa milidetik.
     '-t',
     String(Math.min(seconds, 29.9)),

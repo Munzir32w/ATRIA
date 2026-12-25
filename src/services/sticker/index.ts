@@ -27,11 +27,15 @@ export interface Preset {
   px: number;
   fps: number;
   quality: number;
+  seconds?: number;
 }
 
+/** Perkiraan relatif ukuran hasil suatu preset, untuk memilih lompatan berikutnya. */
+const cost = (p: Preset) => (p.px / 512) ** 2 * Math.sqrt(p.fps / 15) * (0.45 + p.quality / 90) * (p.seconds ?? 1);
+
 /**
- * Mencoba preset dari yang terbaik sampai hasilnya muat. Kalau kelebihannya jauh, beberapa
- * tingkat dilompati: tingkat berikutnya pasti belum muat dan hanya membuang waktu.
+ * Preset diurutkan dari yang terbaik. Kalau kebesaran, langsung lompat ke preset yang
+ * diperkirakan muat, supaya CPU kecil tidak membuang waktu mencoba satu per satu.
  */
 export async function firstThatFits<T extends Preset>(
   presets: T[],
@@ -43,23 +47,48 @@ export async function firstThatFits<T extends Preset>(
     const preset = presets[i]!;
     const sticker = await encode(preset);
     if (sticker.length <= limit) return { sticker, preset };
-    const ratio = sticker.length / limit;
-    const step = ratio > 2.5 ? 3 : ratio > 1.6 ? 2 : 1;
-    i = i === presets.length - 1 ? presets.length : Math.min(i + step, presets.length - 1);
+    const target = cost(preset) * (limit / sticker.length) * 1.05;
+    let next = i + 1;
+    while (next < presets.length - 1 && cost(presets[next]!) > target) next++;
+    i = next;
   }
   throw new UserError('Videonya terlalu ramai, hasilnya masih kebesaran. Coba potong lebih pendek yaa~');
 }
 
-async function animate(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, seconds: number, preset: Preset) {
+/** `dedupe` membuang frame kembar: anime hanya berganti gambar sekitar 8-12 kali per detik. */
+async function animate(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, seconds: number, preset: Preset, dedupe = false) {
   const output = join(dir, 'sticker.webp');
+  const filters = [`fps=${preset.fps}`, ...(dedupe ? ['mpdecimate=hi=1536:lo=640:frac=0.5'] : []), square(preset.px)].join(',');
   await ffmpeg(
     demuxer,
     path,
-    ['-an', '-vf', `fps=${preset.fps},${square(preset.px)}`, '-c:v', 'libwebp_anim', '-pix_fmt', 'yuva420p', '-quality', String(preset.quality), '-loop', '0', output],
+    [
+      '-an', '-vf', filters, ...(dedupe ? ['-fps_mode', 'vfr'] : []),
+      '-c:v', 'libwebp_anim', '-pix_fmt', 'yuva420p', '-quality', String(preset.quality), '-loop', '0', output,
+    ],
     signal,
     ['-t', String(seconds)],
   );
   return readFile(output);
+}
+
+/**
+ * Frame kembar di akhir ikut terbuang, sehingga animasi jadi lebih pendek dari suaranya.
+ * Perpanjang frame terakhir (field durasi 24-bit di chunk ANMF) sampai genap.
+ */
+export function stretchToDuration(webp: Buffer, totalMs: number): Buffer {
+  let elapsed = 0;
+  let last = -1;
+  for (let at = 12; at + 8 <= webp.length; ) {
+    const size = webp.readUInt32LE(at + 4);
+    if (webp.toString('latin1', at, at + 4) === 'ANMF') {
+      last = at + 20;
+      elapsed += webp.readUIntLE(last, 3);
+    }
+    at += 8 + size + (size % 2);
+  }
+  if (last >= 0 && totalMs > elapsed) webp.writeUIntLE(webp.readUIntLE(last, 3) + totalMs - elapsed, last, 3);
+  return webp;
 }
 
 // .s: stiker biasa, durasinya boleh dipotong supaya muat.
@@ -74,23 +103,31 @@ export async function videoToSticker(demuxer: Demuxer, path: string, dir: string
   return firstThatFits(PLAIN_PRESETS, 0, ANIMATED_LIMIT, (p) => animate(demuxer, path, dir, signal, p.seconds, p));
 }
 
-// Stiker bersuara: durasi tidak dipotong, jadi yang diturunkan fps, kualitas, lalu resolusi.
+// Stiker bersuara: durasi tidak dipotong. Ketajaman dan fps dipertahankan selama mungkin.
 const SOUND_PRESETS: Preset[] = [
   { px: 512, fps: 15, quality: 75 },
   { px: 512, fps: 15, quality: 50 },
-  { px: 512, fps: 12, quality: 40 },
-  { px: 512, fps: 10, quality: 25 },
-  { px: 384, fps: 10, quality: 30 },
-  { px: 384, fps: 8, quality: 20 },
-  { px: 320, fps: 6, quality: 20 },
-  { px: 256, fps: 5, quality: 10 },
+  { px: 512, fps: 15, quality: 35 },
+  { px: 512, fps: 15, quality: 25 },
+  { px: 512, fps: 12, quality: 20 },
+  { px: 448, fps: 12, quality: 25 },
+  { px: 384, fps: 12, quality: 25 },
+  { px: 384, fps: 10, quality: 20 },
+  { px: 320, fps: 8, quality: 20 },
+  { px: 256, fps: 6, quality: 10 },
 ];
 
-export async function videoToSoundSticker(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, seconds: number) {
-  // Klip panjang hampir pasti tidak muat di preset teratas.
-  const start = seconds <= 10 ? 0 : seconds <= 20 ? 2 : 3;
+export async function videoToSoundSticker(
+  demuxer: Demuxer,
+  path: string,
+  dir: string,
+  signal: AbortSignal,
+  seconds: number,
+  durationMs = seconds * 1000,
+) {
+  const start = seconds <= 10 ? 0 : 1;
   const { sticker, preset } = await firstThatFits(SOUND_PRESETS, start, SOUND_STICKER_LIMIT, (p) =>
-    animate(demuxer, path, dir, signal, seconds, p),
+    animate(demuxer, path, dir, signal, seconds, p, true),
   );
-  return { sticker, px: preset.px };
+  return { sticker: stretchToDuration(sticker, durationMs), px: preset.px, fps: preset.fps };
 }
