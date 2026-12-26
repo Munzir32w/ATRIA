@@ -11,10 +11,12 @@ Bot WhatsApp berbasis [Baileys](https://github.com/WhiskeySockets/Baileys) denga
 | 1 | Koneksi (QR / pairing code), sesi, reconnect, dashboard, command umum | ✅ Pairing code sudah jalan di WhatsApp asli. QR belum diuji |
 | 2 | `.s`, `.sa` | ✅ `.sa vn` sudah jalan di WhatsApp asli. Stiker bersuara baru diuji otomatis |
 | 3 | `.ttdl`, `.fbdl`, `.igdl` | ✅ Sudah jalan di pemakaian asli |
-| 4 | Rate limit, audit keamanan (antrean media sudah ada) | ⬜ Belum |
+| 4 | Rate limit, audit keamanan (antrean media sudah ada) | 🟡 Batas command sudah ada, audit menyeluruh belum |
 | 5 | Script instalasi, PM2, systemd, backup sesi | ⬜ Belum |
 
-Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl` `.fbdl` `.igdl` `.ai`
+Command: `.menu` `.help` `.ping` `.runtime` `.status` `.owner` `.s` `.sa` `.ttdl` `.fbdl` `.igdl` `.ai` `.aiv`. Khusus pemilik: `.tessuara` `.stickerlist` `.stickerinfo` `.stickercount` `.stickersearch`
+
+`.menu <kategori>` menampilkan satu kategori. Selain pemilik, tiap pengguna dibatasi 10 command per 30 detik.
 
 ## AI (`.ai`)
 
@@ -188,7 +190,7 @@ Lihat `.env.example`. `PREFIX` sengaja hanya dibaca dari file `.env` karena Term
 
 Perintah yang dikirim dari nomor yang ditautkan sendiri juga diproses (dianggap owner), jadi bisa diuji dengan satu nomor.
 
-Database ada di `data/atria.db` (statistik, command aktif/nonaktif, dan override konfigurasi):
+Database ada di `data/atria.db` (statistik, command aktif/nonaktif, dan override konfigurasi). Saat skema berubah, salinan lama disimpan dulu sebagai `data/atria.db.v<versi>.bak`:
 
 ```bash
 sqlite3 data/atria.db "UPDATE commands SET enabled=0 WHERE name='owner'"

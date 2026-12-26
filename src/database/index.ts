@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -27,6 +27,49 @@ export interface StickerRow {
 const STICKER_COLUMNS = `id, pack_id AS packId, expression, file, source_hash AS sourceHash, sha256, bytes, status, created_at AS createdAt`;
 const PACK_COLUMNS = `id, title, author, kind, expression, status, created_at AS createdAt`;
 
+/**
+ * Satu entri per versi skema (`PRAGMA user_version`). Entri lama tidak boleh diubah; tambah di akhir.
+ * Entri pertama memakai IF NOT EXISTS karena database sebelum 1.4.0 belum bernomor versi.
+ */
+const MIGRATIONS = [
+  `
+  CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS commands (name TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1);
+  CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, commands INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS usage (command TEXT PRIMARY KEY, count INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS sent (id TEXT PRIMARY KEY, created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS sticker_packs (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL,
+    expression TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS stickers (
+    id INTEGER PRIMARY KEY, pack_id TEXT NOT NULL REFERENCES sticker_packs(id), expression TEXT NOT NULL,
+    file TEXT NOT NULL, source_hash TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ok', created_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS sticker_history (chat TEXT NOT NULL, sticker_id INTEGER NOT NULL, used_at INTEGER NOT NULL);
+  `,
+  'CREATE INDEX IF NOT EXISTS sticker_history_chat ON sticker_history (chat);',
+];
+
+function migrate(db: DatabaseSync, path: string): void {
+  const from = Number(db.prepare('PRAGMA user_version').get()!.user_version);
+  if (from >= MIGRATIONS.length) return;
+  const hasData = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table'").get();
+  const backup = `${path}.v${from}.bak`;
+  // Salinan sebelum skema diubah. Kalau sudah ada (migrasi pernah gagal), yang lama dipertahankan.
+  if (path !== ':memory:' && hasData && !existsSync(backup)) db.prepare('VACUUM INTO ?').run(backup);
+  for (let version = from; version < MIGRATIONS.length; version++) {
+    db.exec('BEGIN');
+    try {
+      db.exec(MIGRATIONS[version]!);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
 /** SQLite bawaan Node: tidak perlu kompilasi modul native di Termux. */
 export class Database {
   private readonly db: DatabaseSync;
@@ -34,22 +77,8 @@ export class Database {
   constructor(path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(path);
-    this.db.exec(`
-      PRAGMA journal_mode = WAL;
-      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS commands (name TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1);
-      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, commands INTEGER NOT NULL, last_seen INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS usage (command TEXT PRIMARY KEY, count INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS sent (id TEXT PRIMARY KEY, created INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS sticker_packs (
-        id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL,
-        expression TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS stickers (
-        id INTEGER PRIMARY KEY, pack_id TEXT NOT NULL REFERENCES sticker_packs(id), expression TEXT NOT NULL,
-        file TEXT NOT NULL, source_hash TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
-        status TEXT NOT NULL DEFAULT 'ok', created_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS sticker_history (chat TEXT NOT NULL, sticker_id INTEGER NOT NULL, used_at INTEGER NOT NULL);
-    `);
+    this.db.exec('PRAGMA journal_mode = WAL');
+    migrate(this.db, path);
   }
 
   /** Baris BOT_NAME, OWNER_NUMBER, atau PREFIX di tabel settings menimpa .env. */

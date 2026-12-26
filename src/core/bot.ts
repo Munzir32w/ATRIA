@@ -10,6 +10,7 @@ import { checkDependencies, platformLabel } from '../platform/index.js';
 import { JobQueue } from '../queue/index.js';
 import { AiAssistant } from '../services/ai/assistant.js';
 import { AiManager } from '../services/ai/manager.js';
+import { GroupDirectory } from '../services/group/directory.js';
 import { cleanTempDirs } from '../services/media/files.js';
 import { createLinkPreview } from '../services/preview/index.js';
 import { Reactions } from '../services/reactions/index.js';
@@ -142,6 +143,12 @@ export async function startBot(): Promise<void> {
     },
   });
 
+  const groups = new GroupDirectory((jid) => connection.socket.groupMetadata(jid));
+  connection.socket.ev.on('group-participants.update', ({ id }) => groups.invalidate(id));
+  connection.socket.ev.on('groups.update', (updates) => {
+    for (const { id } of updates) if (id) groups.invalidate(id);
+  });
+
   connection.socket.ev.on(
     'messages.upsert',
     createMessageHandler({
@@ -157,6 +164,9 @@ export async function startBot(): Promise<void> {
       reactions,
       voiceQueue,
       typing: (chat) => connection.socket.sendPresenceUpdate('composing', chat),
+      groups,
+      self: () => ({ id: connection.socket.user?.id, lid: connection.socket.user?.lid }),
+      pnForLid: (lid) => connection.socket.signalRepository.lidMapping.getPNForLID(lid),
       linkPreview: createLinkPreview({
         upload: (...args) => connection.socket.waUploadToServer(...args),
         tempDir: config.tempDir,

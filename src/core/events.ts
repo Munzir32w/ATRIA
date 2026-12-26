@@ -18,12 +18,15 @@ import { extractText, parseCommand } from '../commands/parser.js';
 import type { CommandRegistry } from '../commands/registry.js';
 import type { Config } from '../config/env.js';
 import type { Database } from '../database/index.js';
+import { isGroupAdmin, type GroupDirectory } from '../services/group/directory.js';
+import { resolveUserId, type Self } from './identity.js';
+import { createRateLimiter } from './rate-limit.js';
 import type { JobQueue } from '../queue/index.js';
 import type { AiAssistant } from '../services/ai/assistant.js';
 import type { Reactions } from '../services/reactions/index.js';
 import type { Tts } from '../services/tts/index.js';
 import { UserError } from '../utils/errors.js';
-import type { BotInfo, CommandContext } from '../types/index.js';
+import type { BotInfo, Command, CommandContext } from '../types/index.js';
 
 export interface HandlerDeps {
   config: Config;
@@ -40,7 +43,23 @@ export interface HandlerDeps {
   reactions: Reactions;
   voiceQueue: JobQueue;
   typing: (chat: string) => Promise<void>;
+  self?: () => Self;
+  pnForLid?: (lid: string) => Promise<string | null>;
+  groups?: GroupDirectory;
+  /** Berjalan untuk setiap pesan masuk, sebelum command. `true` = berhenti di sini. */
+  middlewares?: Middleware[];
+  now?: () => number;
 }
+
+export interface Incoming {
+  message: WAMessage;
+  chat: string;
+  userId: string;
+  text: string;
+  isOwner: boolean;
+}
+
+export type Middleware = (incoming: Incoming) => Promise<boolean | void>;
 
 /** fromMe = dikirim dari akun yang ditautkan. Pesan LID membawa nomor telepon di field *Alt. */
 export function isOwnerKey(key: WAMessageKey, ownerNumber: string | undefined): boolean {
@@ -50,7 +69,8 @@ export function isOwnerKey(key: WAMessageKey, ownerNumber: string | undefined): 
   return ids.some((id) => !!id && isPnUser(id) === true && jidDecode(id)?.user === ownerNumber);
 }
 
-export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, tts, reactions, voiceQueue, typing }: HandlerDeps) {
+export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, tts, reactions, voiceQueue, typing, self = () => ({}), pnForLid = async () => null, groups, middlewares = [], now }: HandlerDeps) {
+  const limit = createRateLimiter(now);
   const seen = new Set<string>();
 
   /** WhatsApp bisa mengirim ulang event yang sama. */
@@ -59,6 +79,25 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
     seen.add(id);
     if (seen.size > 1000) seen.delete(seen.values().next().value!);
     return false;
+  }
+
+  /** Alasan command ditolak, atau null kalau boleh. */
+  async function refusal(command: Command, message: WAMessage, chat: string, isOwner: boolean): Promise<string | null> {
+    if (command.permission === 'owner') return isOwner ? null : 'Ehehe~ command ini khusus pemilik aku yaa!';
+    if (!command.groupOnly && !command.botAdmin && command.permission !== 'admin') return null;
+    if (!isJidGroup(chat)) return 'Command ini cuma bisa dipakai di grup yaa~';
+    if (!command.botAdmin && (command.permission !== 'admin' || isOwner)) return null;
+    const group = await groups?.get(chat).catch((error: unknown) => {
+      logger.warn({ err: error }, 'gagal mengambil info grup');
+      return undefined;
+    });
+    if (!group) return 'Aku belum bisa membaca info grup ini. Coba lagi sebentar yaa~';
+    const { participant, participantAlt } = message.key;
+    if (command.permission === 'admin' && !isOwner && !isGroupAdmin(group, [participant, participantAlt])) {
+      return 'Command ini khusus admin grup yaa~';
+    }
+    if (command.botAdmin && !isGroupAdmin(group, [self().id, self().lid])) return 'Aku harus jadi admin grup dulu yaa~';
+    return null;
   }
 
   async function handle(message: WAMessage): Promise<void> {
@@ -72,6 +111,11 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
     info.messagesProcessed++;
 
     const text = extractText(message.message);
+    const isOwner = isOwnerKey(message.key, config.ownerNumber);
+    const userId = await resolveUserId(message.key, self(), pnForLid);
+    for (const middleware of middlewares) {
+      if (await middleware({ message, chat, userId, text, isOwner })) return;
+    }
     const parsed = parseCommand(text, config.prefix);
 
     // Selain command, satu-satunya pemicu AI: teks yang membalas pesan teks kiriman bot.
@@ -88,9 +132,15 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
     const reply = (value: string) => deliver({ text: value }, true, true);
 
     const command = parsed ? registry.find(parsed.name) : registry.find('ai');
+    // Di grup, command tak dikenal mungkin untuk bot lain: diam dan tidak dihitung.
+    if (!command && isJidGroup(chat)) return;
+    const allowance = isOwner ? 'ok' : limit(userId);
+    if (allowance !== 'ok') {
+      if (allowance === 'warn') await reply('Pelan-pelan yaa~ tunggu sebentar dulu 🐢');
+      return;
+    }
     if (!command) {
-      // Di grup diam saja: bisa jadi command untuk bot lain.
-      if (!isJidGroup(chat) && !message.key.fromMe) {
+      if (!message.key.fromMe) {
         await reply(`Hmm, aku belum kenal command itu~ Coba ${config.prefix}menu yaa! 🐱`);
       }
       return;
@@ -99,13 +149,13 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       await reply('Command ini lagi dimatikan dulu yaa~ 🌸');
       return;
     }
-    const isOwner = isOwnerKey(message.key, config.ownerNumber);
-    if (command.permission === 'owner' && !isOwner) {
-      await reply('Ehehe~ command ini khusus pemilik aku yaa!');
+    const refused = await refusal(command, message, chat, isOwner);
+    if (refused) {
+      await reply(refused);
       return;
     }
 
-    const sender = message.key.participant || chat;
+    const sender = userId;
     const context: CommandContext = {
       ...(parsed ?? { name: 'ai', args: [], rawArgs: text.trim() }),
       isOwner,

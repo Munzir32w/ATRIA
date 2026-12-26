@@ -48,12 +48,28 @@ export interface CommandContext {
   logger: Logger;
 }
 
+/** Urutan di sini adalah urutan di menu. */
+export const CATEGORIES = {
+  GENERAL: 'GENERAL',
+  AI: 'AI',
+  DOWNLOADER: 'DOWNLOADER',
+  STICKER: 'STICKER',
+  GROUP: 'GROUP MANAGEMENT',
+  UTILITY: 'UTILITIES',
+  GAME: 'GAMES',
+  SOCIAL: 'SOCIAL',
+} as const;
+
 export interface Command {
   name: string;
   aliases?: string[];
-  category: 'GENERAL' | 'AI' | 'STICKER' | 'DOWNLOADER';
+  category: keyof typeof CATEGORIES;
   description: string;
   usage?: string;
-  permission: 'all' | 'owner';
+  /** `admin`: admin grup (pemilik bot selalu lolos). Otomatis hanya di grup. */
+  permission: 'all' | 'admin' | 'owner';
+  groupOnly?: boolean;
+  /** Akun bot harus admin grup. Otomatis hanya di grup. */
+  botAdmin?: boolean;
   run(ctx: CommandContext): Promise<void>;
 }

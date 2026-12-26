@@ -1,5 +1,5 @@
 import { formatUptime } from '../../utils/format.js';
-import type { Command, CommandContext } from '../../types/index.js';
+import { CATEGORIES, type Command, type CommandContext } from '../../types/index.js';
 
 const REPOSITORY = 'https://github.com/Munzir32w/ATRIA.git';
 
@@ -12,14 +12,21 @@ export const menu: Command = {
   aliases: ['m'],
   category: 'GENERAL',
   description: 'Menampilkan menu utama',
+  usage: 'menu [kategori]',
   permission: 'all',
   async run(ctx) {
     const { config, info } = ctx;
-    const groups = Map.groupBy(enabled(ctx), (c) => c.category);
+    const list = enabled(ctx);
+    // `.menu sticker` atau `.menu group`: satu kategori saja. Selain itu menu penuh.
+    const wanted = ctx.args[0]?.toUpperCase();
+    const only = Object.entries(CATEGORIES).find(
+      ([key, label]) => !!wanted && (label.startsWith(wanted) || key === wanted) && list.some((c) => c.category === key),
+    )?.[0];
     // Tanpa garis kanan: font WhatsApp tidak monospace, jadi pasti miring.
     const lines = [`╭───── 🌸 ${config.botName} BOT ─────╮`, '│'];
-    for (const [category, commands] of groups) {
-      lines.push(`│  ୨୧ ${category}`, ...commands.map((c) => `│  ${config.prefix}${c.name}`), '│');
+    for (const [category, label] of Object.entries(CATEGORIES)) {
+      const commands = list.filter((c) => c.category === category && (!only || only === category));
+      if (commands.length) lines.push(`│  ୨୧ ${label}`, ...commands.map((c) => `│  ${config.prefix}${c.name}`), '│');
     }
     lines.push(
       '╰────────────────╯',
@@ -53,8 +60,14 @@ export const help: Command = {
         return;
       }
       const aliases = command.aliases?.map((a) => prefix + a).join(', ') || '-';
+      const needs = [
+        command.permission === 'owner' && 'pemilik bot',
+        command.permission === 'admin' && 'admin grup',
+        command.groupOnly && command.permission !== 'admin' && 'hanya di grup',
+        command.botAdmin && 'bot harus admin',
+      ].filter(Boolean);
       await ctx.reply(
-        `🌸 ${prefix}${command.name}\n${command.description}\nSingkatan: ${aliases}\nPakai: ${prefix}${command.usage ?? command.name}`,
+        `🌸 ${prefix}${command.name}\n${command.description}\nSingkatan: ${aliases}\nPakai: ${prefix}${command.usage ?? command.name}${needs.length ? `\nIzin: ${needs.join(', ')}` : ''}`,
       );
       return;
     }

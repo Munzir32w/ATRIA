@@ -46,7 +46,11 @@ function runYtdlp(args: string[], signal: AbortSignal): Promise<void> {
     const child = spawn('yt-dlp', args, { detached: true, stdio: ['ignore', 'ignore', 'pipe'] });
     let errors = '';
     const kill = () => {
-      if (child.pid) process.kill(-child.pid, 'SIGKILL');
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // Grup prosesnya sudah selesai tepat saat batas waktu jatuh.
+      }
     };
     signal.addEventListener('abort', kill, { once: true });
     child.stderr.on('data', (chunk: Buffer) => (errors = (errors + chunk.toString()).slice(-2000)));
