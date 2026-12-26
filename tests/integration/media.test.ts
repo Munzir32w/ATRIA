@@ -1,3 +1,4 @@
+import type { Reactions } from '../../src/services/reactions/index.js';
 // FFmpeg asli, dari pesan masuk sampai konten yang akan dikirim. Unduhan WhatsApp diganti file lokal.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -55,6 +56,9 @@ async function send(text: string, source: string, mediaType = 'documentMessage',
     linkPreview: async () => null,
     ai: new AiAssistant(new AiManager([], db, pino({ level: 'silent' })), 'ATRIA'),
     typing: async () => {},
+    voiceQueue: new JobQueue(1),
+    tts: { synthesize: async () => {}, close: () => {} },
+    reactions: { pick: async () => null } as unknown as Reactions,
     download: async () => createReadStream(file(source)),
     send: async (_jid, content) => {
       sent.push(content as AnyMessageContent & Record<string, unknown>);

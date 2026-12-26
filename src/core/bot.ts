@@ -12,6 +12,8 @@ import { AiAssistant } from '../services/ai/assistant.js';
 import { AiManager } from '../services/ai/manager.js';
 import { cleanTempDirs } from '../services/media/files.js';
 import { createLinkPreview } from '../services/preview/index.js';
+import { Reactions } from '../services/reactions/index.js';
+import { PocketTts } from '../services/tts/index.js';
 import type { BotInfo } from '../types/index.js';
 import { renderDashboard } from '../utils/dashboard.js';
 import { formatUptime, memoryMB } from '../utils/format.js';
@@ -55,6 +57,25 @@ export async function startBot(): Promise<void> {
   db.pruneSent();
   const ai = new AiAssistant(new AiManager(config.ai, db, logger), config.botName);
   const queue = new JobQueue(config.maxConcurrentJobs);
+  const voiceQueue = new JobQueue(2);
+  const tts = new PocketTts(
+    config.tts.python,
+    [join(ROOT, 'scripts', 'tts_worker.py'), '--config', config.tts.model, '--voice', config.tts.voice, `--eos=${config.tts.eosThreshold}`],
+    config.tts.timeoutMs,
+  );
+  const reactions = new Reactions(
+    db,
+    join(ROOT, 'assets', 'atria-reactions'),
+    join(ROOT, 'assets', 'sticker-packs', 'generated'),
+    config.tempDir,
+    logger,
+  );
+  db.pruneStickerHistory();
+  // Di latar belakang: konversi pertama butuh beberapa detik dan tidak perlu menahan koneksi.
+  void reactions.sync().then(
+    (result) => logger.info(result, 'stiker reaksi siap'),
+    (error: unknown) => logger.error({ err: error }, 'sinkronisasi stiker reaksi gagal'),
+  );
   const session = await openSession(config.sessionDir);
   const login: Login = session.isPaired() ? { method: 'qr' } : await chooseLogin();
 
@@ -132,6 +153,9 @@ export async function startBot(): Promise<void> {
       send: (...args) => connection.socket.sendMessage(...args),
       queue,
       ai,
+      tts,
+      reactions,
+      voiceQueue,
       typing: (chat) => connection.socket.sendPresenceUpdate('composing', chat),
       linkPreview: createLinkPreview({
         upload: (...args) => connection.socket.waUploadToServer(...args),
@@ -150,6 +174,8 @@ export async function startBot(): Promise<void> {
 
   const shutdown = setupLifecycle(logger, async () => {
     queue.shutdown();
+    voiceQueue.shutdown();
+    tts.close();
     await connection.stop();
     db.close();
   });

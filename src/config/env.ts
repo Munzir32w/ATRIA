@@ -24,6 +24,11 @@ const schema = z.object({
   MAX_FILE_SIZE: z.coerce.number().int().positive().default(16 * 1024 * 1024),
   MAX_DOWNLOAD_SIZE: z.coerce.number().int().positive().default(50 * 1024 * 1024),
   MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(8).default(2),
+  TTS_PYTHON: z.string().default('./.venv-tts/bin/python'),
+  TTS_VOICE: z.string().default('./assets/voice/atria.wav'),
+  TTS_MODEL: z.string().default('hf://anak10thn/pocket-tts-indonesian/indonesian_6l.yaml@17257664e384561c957b02ac92edd1a24807f0e5'),
+  TTS_EOS_THRESHOLD: z.coerce.number().default(-6),
+  TTS_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
 });
 
 export function parseConfig(fileEnv: Vars, processEnv: Vars, overrides: Vars = {}) {
@@ -45,6 +50,13 @@ export function parseConfig(fileEnv: Vars, processEnv: Vars, overrides: Vars = {
     maxFileSize: env.MAX_FILE_SIZE,
     maxConcurrentJobs: env.MAX_CONCURRENT_JOBS,
     maxDownloadSize: env.MAX_DOWNLOAD_SIZE,
+    tts: {
+      python: resolve(ROOT, env.TTS_PYTHON),
+      voice: resolve(ROOT, env.TTS_VOICE),
+      model: env.TTS_MODEL,
+      eosThreshold: env.TTS_EOS_THRESHOLD,
+      timeoutMs: env.TTS_TIMEOUT_MS,
+    },
   };
 }
 

@@ -8,6 +8,7 @@ import { Database } from '../../src/database/index.js';
 import { AiAssistant } from '../../src/services/ai/assistant.js';
 import { AiManager } from '../../src/services/ai/manager.js';
 import { JobQueue } from '../../src/queue/index.js';
+import type { Reactions } from '../../src/services/reactions/index.js';
 import type { BotInfo } from '../../src/types/index.js';
 
 const DM = '6289999999999@s.whatsapp.net';
@@ -30,6 +31,9 @@ function setup(env: Record<string, string> = {}) {
     linkPreview: async () => null,
     ai: new AiAssistant(new AiManager([], db, pino({ level: 'silent' })), 'ATRIA'),
     typing: async () => {},
+    voiceQueue: new JobQueue(1),
+    tts: { synthesize: async () => {}, close: () => {} },
+    reactions: { pick: async () => null } as unknown as Reactions,
     download: async () => {
       throw new Error('tidak dipakai');
     },

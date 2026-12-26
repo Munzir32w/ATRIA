@@ -3,7 +3,9 @@ import type { Command, CommandContext } from '../../types/index.js';
 
 const REPOSITORY = 'https://github.com/Munzir32w/ATRIA.git';
 
-const enabled = ({ registry, db }: CommandContext) => registry.all().filter((c) => db.isEnabled(c.name));
+// Command pemilik hanya tampil untuk pemilik.
+const enabled = ({ registry, db, isOwner }: CommandContext) =>
+  registry.all().filter((c) => db.isEnabled(c.name) && (c.permission !== 'owner' || isOwner));
 
 export const menu: Command = {
   name: 'menu',

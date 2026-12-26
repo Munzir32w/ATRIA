@@ -1,11 +1,14 @@
 import type { Readable } from 'node:stream';
 import type { AnyMessageContent, WAMessage, WAMessageKey, WAUrlInfo } from 'baileys';
+import type { Logger } from 'pino';
 import type { CommandRegistry } from '../commands/registry.js';
 import type { Config } from '../config/env.js';
 import type { Database } from '../database/index.js';
 import type { Dependencies } from '../platform/index.js';
 import type { AiAssistant } from '../services/ai/assistant.js';
 import type { JobQueue } from '../queue/index.js';
+import type { Reactions } from '../services/reactions/index.js';
+import type { Tts } from '../services/tts/index.js';
 
 export type ConnectionStatus = 'connecting' | 'online' | 'offline';
 
@@ -31,6 +34,10 @@ export interface CommandContext {
   /** Hanya untuk link tetap milik bot. */
   linkPreview(link: string): Promise<WAUrlInfo | null>;
   ai: AiAssistant;
+  tts: Tts;
+  reactions: Reactions;
+  /** Antrean `.aiv`, terpisah supaya menunggu AI/TTS tidak menahan pekerjaan media. */
+  voiceQueue: JobQueue;
   /** Riwayat AI terpisah per chat dan per pengirim. */
   conversationKey: string;
   typing(): Promise<void>;
@@ -38,6 +45,7 @@ export interface CommandContext {
   db: Database;
   registry: CommandRegistry;
   info: BotInfo;
+  logger: Logger;
 }
 
 export interface Command {

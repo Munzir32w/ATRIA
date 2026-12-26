@@ -6,3 +6,8 @@ data/
 temp/
 logs/
 *.log
+.venv-tts/
+__pycache__/
+# Hasil konversi stiker; dibuat ulang dari assets/atria-reactions
+assets/sticker-packs/
+tts-test.wav

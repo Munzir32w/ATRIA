@@ -20,6 +20,8 @@ import type { Config } from '../config/env.js';
 import type { Database } from '../database/index.js';
 import type { JobQueue } from '../queue/index.js';
 import type { AiAssistant } from '../services/ai/assistant.js';
+import type { Reactions } from '../services/reactions/index.js';
+import type { Tts } from '../services/tts/index.js';
 import { UserError } from '../utils/errors.js';
 import type { BotInfo, CommandContext } from '../types/index.js';
 
@@ -34,6 +36,9 @@ export interface HandlerDeps {
   queue: JobQueue;
   linkPreview: CommandContext['linkPreview'];
   ai: AiAssistant;
+  tts: Tts;
+  reactions: Reactions;
+  voiceQueue: JobQueue;
   typing: (chat: string) => Promise<void>;
 }
 
@@ -45,7 +50,7 @@ export function isOwnerKey(key: WAMessageKey, ownerNumber: string | undefined): 
   return ids.some((id) => !!id && isPnUser(id) === true && jidDecode(id)?.user === ownerNumber);
 }
 
-export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, typing }: HandlerDeps) {
+export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, tts, reactions, voiceQueue, typing }: HandlerDeps) {
   const seen = new Set<string>();
 
   /** WhatsApp bisa mengirim ulang event yang sama. */
@@ -118,6 +123,9 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       queue,
       linkPreview,
       ai,
+      tts,
+      reactions,
+      voiceQueue,
       // Di chat pribadi, pesan akun sendiri dan pesan lawan bicara punya riwayat terpisah.
       conversationKey: `${chat}|${message.key.fromMe ? 'me' : sender}`,
       typing: () => typing(chat),
@@ -125,6 +133,7 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       db,
       registry,
       info,
+      logger,
     };
     try {
       if (followUp) await answer(context, text.trim());

@@ -22,14 +22,14 @@ function toWaveform(pcm: Buffer): Uint8Array {
   return new Uint8Array(levels.map((level) => Math.round((level / peak) * 100)));
 }
 
-export async function toVoiceNote(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal) {
+export async function toVoiceNote(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, maxSeconds = MAX_VOICE_SECONDS) {
   const output = join(dir, 'voice.ogg');
   await ffmpeg(
     demuxer,
     path,
     ['-map', '0:a:0', '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', '-application', 'voip', output],
     signal,
-    ['-t', String(MAX_VOICE_SECONDS)],
+    ['-t', String(maxSeconds)],
   );
   const pcm = await ffmpeg('ogg', output, ['-ac', '1', '-ar', '4000', '-f', 's16le', 'pipe:1'], signal);
   const { duration } = await probe('ogg', output, signal);

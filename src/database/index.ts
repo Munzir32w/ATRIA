@@ -2,6 +2,31 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+export interface PackRow {
+  id: string;
+  title: string;
+  author: string;
+  kind: 'static' | 'animated';
+  expression: string;
+  status: 'active' | 'disabled';
+  createdAt: number;
+}
+
+export interface StickerRow {
+  id: number;
+  packId: string;
+  expression: string;
+  file: string;
+  sourceHash: string;
+  sha256: string;
+  bytes: number;
+  status: 'ok' | 'missing' | 'broken';
+  createdAt: number;
+}
+
+const STICKER_COLUMNS = `id, pack_id AS packId, expression, file, source_hash AS sourceHash, sha256, bytes, status, created_at AS createdAt`;
+const PACK_COLUMNS = `id, title, author, kind, expression, status, created_at AS createdAt`;
+
 /** SQLite bawaan Node: tidak perlu kompilasi modul native di Termux. */
 export class Database {
   private readonly db: DatabaseSync;
@@ -16,6 +41,14 @@ export class Database {
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, commands INTEGER NOT NULL, last_seen INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS usage (command TEXT PRIMARY KEY, count INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS sent (id TEXT PRIMARY KEY, created INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sticker_packs (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL,
+        expression TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS stickers (
+        id INTEGER PRIMARY KEY, pack_id TEXT NOT NULL REFERENCES sticker_packs(id), expression TEXT NOT NULL,
+        file TEXT NOT NULL, source_hash TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ok', created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sticker_history (chat TEXT NOT NULL, sticker_id INTEGER NOT NULL, used_at INTEGER NOT NULL);
     `);
   }
 
@@ -80,6 +113,64 @@ export class Database {
       .prepare('SELECT COUNT(*) AS users, COALESCE(SUM(commands), 0) AS commands FROM users')
       .get();
     return { users: Number(row?.users ?? 0), commands: Number(row?.commands ?? 0) };
+  }
+
+  addPack(pack: Pick<PackRow, 'id' | 'title' | 'author' | 'kind' | 'expression'>): void {
+    this.db
+      .prepare('INSERT OR IGNORE INTO sticker_packs (id, title, author, kind, expression, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(pack.id, pack.title, pack.author, pack.kind, pack.expression, Date.now());
+  }
+
+  packs(): PackRow[] {
+    return this.db.prepare(`SELECT ${PACK_COLUMNS} FROM sticker_packs ORDER BY id`).all() as unknown as PackRow[];
+  }
+
+  pack(id: string): PackRow | undefined {
+    return this.db.prepare(`SELECT ${PACK_COLUMNS} FROM sticker_packs WHERE id = ?`).get(id) as unknown as PackRow | undefined;
+  }
+
+  stickers(): StickerRow[] {
+    return this.db.prepare(`SELECT ${STICKER_COLUMNS} FROM stickers ORDER BY id`).all() as unknown as StickerRow[];
+  }
+
+  /** Stiker utuh dengan ekspresi itu dari semua pack yang tidak dimatikan. */
+  usableStickers(expression: string): StickerRow[] {
+    return this.db
+      .prepare(
+        `SELECT ${STICKER_COLUMNS} FROM stickers WHERE expression = ? AND status = 'ok'
+         AND pack_id IN (SELECT id FROM sticker_packs WHERE status = 'active') ORDER BY id`,
+      )
+      .all(expression) as unknown as StickerRow[];
+  }
+
+  saveSticker(s: Pick<StickerRow, 'packId' | 'expression' | 'file' | 'sourceHash' | 'sha256' | 'bytes'>): void {
+    this.db
+      .prepare(
+        `INSERT INTO stickers (pack_id, expression, file, source_hash, sha256, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(source_hash) DO UPDATE SET pack_id = excluded.pack_id, expression = excluded.expression,
+           file = excluded.file, sha256 = excluded.sha256, bytes = excluded.bytes, status = 'ok'`,
+      )
+      .run(s.packId, s.expression, s.file, s.sourceHash, s.sha256, s.bytes, Date.now());
+  }
+
+  setStickerStatus(id: number, status: StickerRow['status']): void {
+    this.db.prepare('UPDATE stickers SET status = ? WHERE id = ?').run(status, id);
+  }
+
+  /** ID stiker yang pernah dipakai di chat ini, terbaru dulu, tanpa kembar. */
+  recentStickers(chat: string): number[] {
+    const rows = this.db
+      .prepare('SELECT sticker_id AS id FROM sticker_history WHERE chat = ? GROUP BY sticker_id ORDER BY MAX(rowid) DESC')
+      .all(chat) as { id: number }[];
+    return rows.map((r) => r.id);
+  }
+
+  recordSticker(chat: string, id: number): void {
+    this.db.prepare('INSERT INTO sticker_history (chat, sticker_id, used_at) VALUES (?, ?, ?)').run(chat, id, Date.now());
+  }
+
+  pruneStickerHistory(maxAgeMs = 14 * 86_400_000): void {
+    this.db.prepare('DELETE FROM sticker_history WHERE used_at < ?').run(Date.now() - maxAgeMs);
   }
 
   close(): void {

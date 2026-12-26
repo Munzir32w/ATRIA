@@ -1,8 +1,9 @@
 import { UserError } from '../../utils/errors.js';
 import { formatAnswer, stripMark } from './format.js';
 import type { AiManager } from './manager.js';
-import { systemPrompt } from './persona.js';
+import { systemPrompt, VOICE_RULES } from './persona.js';
 import { AiError, type ChatMessage } from './providers.js';
+import { parseVoiceReply, type VoiceReply } from './voice.js';
 
 const TTL_MS = 30 * 60_000;
 const MAX_MESSAGES = 12;
@@ -65,7 +66,18 @@ export class AiAssistant {
   }
 
   /** Mengembalikan satu atau beberapa pesan siap kirim. */
-  async ask({ key, sender, text, quoted }: Question): Promise<string[]> {
+  async ask(question: Question): Promise<string[]> {
+    return formatAnswer(await this.converse(question, '', stripMark));
+  }
+
+  /** Untuk `.aiv`: jawaban pendek beserta ekspresinya. Riwayatnya sama dengan `.ai`. */
+  async askVoice(question: Question): Promise<VoiceReply> {
+    let reply: VoiceReply = { answer: '', expression: 'neutral' };
+    await this.converse(question, VOICE_RULES, (raw) => (reply = parseVoiceReply(raw)).answer);
+    return reply;
+  }
+
+  private async converse({ key, sender, text, quoted }: Question, rules: string, read: (raw: string) => string): Promise<string> {
     if (text.length > MAX_QUESTION_CHARS) throw new UserError('Pertanyaannya kepanjangan~ ringkas sedikit ya (｡•́︿•̀｡)');
     if (this.busy.has(sender)) throw new UserError('Sebentar ya, aku masih menjawab yang tadi (๑˃ᴗ˂)ﻭ');
     this.checkRate(sender);
@@ -77,11 +89,11 @@ export class AiAssistant {
       const known = context && history.some((m) => m.role === 'assistant' && m.content.includes(context.slice(0, 200)));
       const content = context && !known ? `[Pesan yang dibalas, hanya konteks]\n"""\n${context}\n"""\n\n${text}` : text;
 
-      const system = systemPrompt(this.botName, new Date(this.now()).toISOString().slice(0, 10));
+      const system = systemPrompt(this.botName, new Date(this.now()).toISOString().slice(0, 10)) + rules;
       const reply = await this.manager.chat(system, [...history, { role: 'user', content }], AbortSignal.timeout(90_000));
-      const answer = stripMark(reply.text);
+      const answer = read(reply.text);
       this.remember(key, content, answer);
-      return formatAnswer(answer);
+      return answer;
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
       throw new UserError(

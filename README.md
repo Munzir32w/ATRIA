@@ -44,6 +44,24 @@ Lalu restart bot. Penyedia, model, prioritas, timeout, dan batas token diatur di
 - **Batas:** 5 pertanyaan per menit per pengirim.
 - **Privasi:** teks pertanyaan dan pesan yang dibalas dikirim ke penyedia AI. Paket gratis sebagian penyedia memakai data untuk melatih model, jadi jangan kirim hal rahasia.
 
+## Suara dan stiker reaksi (`.aiv`)
+
+`.aiv <pertanyaan>`: ATRIA menjawab dengan voice note, lalu satu stiker sesuai ekspresinya.
+
+Pasang TTS sekali di server (Linux, Python 3.10-3.14, unduhan model sekitar 440 MB):
+
+```bash
+apt install -y python3-venv
+sh scripts/setup-tts.sh
+```
+
+Belum dipasang atau gagal: jawaban dikirim sebagai teks, stiker tetap dikirim. Kode dan link selalu dikirim sebagai teks. Termux belum didukung untuk TTS.
+
+- Suara: ditiru dari `assets/voice/atria.wav` (dibuat dengan ElevenLabs voice design). Ganti file itu untuk mengganti suara, lalu restart bot.
+- Stiker: taruh gambar transparan di `assets/atria-reactions/<ekspresi>/`, lalu restart. Ekspresi: happy, laughing, angry, sad, confused, thinking, surprised, shy, neutral, smug.
+- Command pemilik: `.stickerlist`, `.stickerinfo <pack-id>`, `.stickercount`, `.stickersearch <ekspresi>`. Ini katalog internal bot, bukan pack yang terpasang di WhatsApp.
+- Model: [anak10thn/pocket-tts-indonesian](https://huggingface.co/anak10thn/pocket-tts-indonesian) (CC-BY-4.0), berbasis Kyutai Pocket TTS.
+
 ## Stiker dan audio
 
 | Kirim | Hasil |
