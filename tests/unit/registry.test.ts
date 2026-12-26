@@ -24,7 +24,7 @@ describe('registry', () => {
   });
   it('command bawaan terdaftar tanpa bentrok', () => {
     expect(createRegistry().all().map((c) => c.name)).toEqual([
-      'menu', 'help', 'ping', 'runtime', 'status', 'owner', 'ai', 'aiv', 's', 'sa', 'ttdl', 'fbdl', 'igdl',
+      'menu', 'help', 'ping', 'runtime', 'status', 'owner', 'ai', 'aiv', 'tessuara', 's', 'sa', 'ttdl', 'fbdl', 'igdl',
       'stickerlist', 'stickerinfo', 'stickercount', 'stickersearch',
     ]);
   });

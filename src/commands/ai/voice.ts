@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { normalizeMessageContent } from 'baileys';
 import { formatAnswer } from '../../services/ai/format.js';
 import type { VoiceReply } from '../../services/ai/voice.js';
@@ -10,6 +10,18 @@ import { extractText } from '../parser.js';
 
 const MAX_AUDIO_SECONDS = 30;
 
+async function sendVoice(ctx: CommandContext, text: string, signal: AbortSignal, source?: string): Promise<void> {
+  await withTempDir(ctx.config.tempDir, async (dir) => {
+    const wav = join(dir, 'speech.wav');
+    const info = await ctx.tts.synthesize(text, wav, signal, source);
+    ctx.logger.info({ info, source }, 'suara dibuat');
+    const note = await toVoiceNote('wav', wav, dir, signal, MAX_AUDIO_SECONDS);
+    // `waveform` dibaca Baileys tetapi belum ada di tipenya.
+    const content = { audio: note.audio, ptt: true, mimetype: 'audio/ogg; codecs=opus', seconds: note.seconds, waveform: note.waveform };
+    await ctx.send(content);
+  });
+}
+
 /** Mengembalikan false kalau jawaban tidak bisa (atau tidak cocok) dibacakan. */
 async function speak(ctx: CommandContext, answer: string, signal: AbortSignal): Promise<boolean> {
   // Kode dan link tidak berguna kalau dibacakan.
@@ -18,15 +30,7 @@ async function speak(ctx: CommandContext, answer: string, signal: AbortSignal): 
   const speech = cutSpeech(full);
   if (!speech) return false;
   try {
-    await withTempDir(ctx.config.tempDir, async (dir) => {
-      const wav = join(dir, 'speech.wav');
-      const info = await ctx.tts.synthesize(speech, wav, signal);
-      ctx.logger.info({ info }, 'suara dibuat');
-      const note = await toVoiceNote('wav', wav, dir, signal, MAX_AUDIO_SECONDS);
-      // `waveform` dibaca Baileys tetapi belum ada di tipenya.
-      const content = { audio: note.audio, ptt: true, mimetype: 'audio/ogg; codecs=opus', seconds: note.seconds, waveform: note.waveform };
-      await ctx.send(content);
-    });
+    await sendVoice(ctx, speech, signal);
   } catch (error) {
     ctx.logger.warn({ err: error }, 'voice note gagal, kirim teks');
     return false;
@@ -73,5 +77,38 @@ export const aiv: Command = {
       }
       await react(ctx, reply);
     });
+  },
+};
+
+const TEST_SENTENCE = 'Halo, aku Atria. Senang sekali bisa ngobrol sama kamu hari ini.';
+
+/** Kalimat yang sama dengan beberapa sumber suara, supaya pemilik bisa membandingkan dengan telinga. */
+export const tesSuara: Command = {
+  name: 'tessuara',
+  category: 'AI',
+  description: 'Bandingkan beberapa sumber suara ATRIA',
+  usage: 'tessuara [kalimat]',
+  permission: 'owner',
+  async run(ctx) {
+    const folder = dirname(ctx.config.tts.voice);
+    const variants = [
+      ['1: suara yang dipakai sekarang', ctx.config.tts.voice],
+      ['2: sampel 12 detik', join(folder, 'atria-12s.wav')],
+      ['3: sampel asli 23 detik', join(folder, 'atria-full.wav')],
+      ['4: rekaman bawaan model (pembanding)', 'contoh-model'],
+    ] as const;
+    const text = cutSpeech(cleanSpeech(ctx.rawArgs)) || TEST_SENTENCE;
+    for (const [label, source] of variants) {
+      // Satu antrean per varian, supaya batas waktu antrean tidak habis oleh semuanya.
+      await ctx.voiceQueue.run(ctx.sender, async (signal) => {
+        await ctx.reply(label);
+        try {
+          await sendVoice(ctx, text, signal, source);
+        } catch (error) {
+          ctx.logger.warn({ err: error, source }, 'tes suara gagal');
+          await ctx.reply(`${label}: gagal, lihat terminal`);
+        }
+      });
+    }
   },
 };

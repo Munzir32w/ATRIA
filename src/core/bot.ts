@@ -60,7 +60,7 @@ export async function startBot(): Promise<void> {
   const voiceQueue = new JobQueue(2);
   const tts = new PocketTts(
     config.tts.python,
-    [join(ROOT, 'scripts', 'tts_worker.py'), '--config', config.tts.model, '--voice', config.tts.voice, `--eos=${config.tts.eosThreshold}`],
+    [join(ROOT, 'scripts', 'tts_worker.py'), '--config', config.tts.model, '--voice', config.tts.voice, `--eos=${config.tts.eosThreshold}`, `--temp=${config.tts.temperature}`],
     config.tts.timeoutMs,
   );
   const reactions = new Reactions(

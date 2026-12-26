@@ -24,6 +24,7 @@ def main():
     parser.add_argument('--config', required=True)
     parser.add_argument('--voice', required=True)
     parser.add_argument('--eos', type=float, default=-4.0)
+    parser.add_argument('--temp', type=float, default=0.3)
     parser.add_argument('--test', metavar='WAV', help='buat satu contoh suara lalu keluar')
     args = parser.parse_args()
 
@@ -34,10 +35,24 @@ def main():
     import scipy.io.wavfile
     from pocket_tts import TTSModel
 
-    model = TTSModel.load_model(config=args.config, eos_threshold=args.eos)
-    voice = model.get_state_for_audio_prompt(args.voice, truncate=True)
+    model = TTSModel.load_model(config=args.config, temp=args.temp, eos_threshold=args.eos)
+    states = {}
 
-    def say(sentence):
+    def state_of(source):
+        if source not in states:
+            path = source
+            if source == 'contoh-model':  # rekaman CC0 Indonesia bawaan model, sebagai pembanding
+                from huggingface_hub import hf_hub_download, list_repo_files
+
+                repo = re.match(r'hf://([^/]+/[^/]+)/', args.config).group(1)
+                name = sorted(f for f in list_repo_files(repo) if f.startswith('voices/') and f.endswith('.wav'))[0]
+                path = hf_hub_download(repo, name)
+            states[source] = model.get_state_for_audio_prompt(path, truncate=True)
+        return states[source]
+
+    state_of(args.voice)
+
+    def say(sentence, voice):
         # Bicara wajar sekitar 15 huruf per detik; di bawah batas ini kalimatnya pasti terpotong.
         minimum = max(0.5, len(sentence) / 25)
         tried = []
@@ -51,8 +66,9 @@ def main():
                 return audio, tried
         raise ValueError(f'audio terlalu pendek untuk {len(sentence)} huruf: ' + ', '.join(tried))
 
-    def speak(text, out):
-        results = [say(sentence) for sentence in sentences(text)]
+    def speak(text, out, source=None):
+        voice = state_of(source or args.voice)
+        results = [say(sentence, voice) for sentence in sentences(text)]
         audio = numpy.concatenate([a for a, _ in results])
         scipy.io.wavfile.write(out, model.sample_rate, audio)
         retries = sum(len(tried) - 1 for _, tried in results)
@@ -66,7 +82,7 @@ def main():
     for line in sys.stdin:
         try:
             job = json.loads(line)
-            result = {'ok': True, 'info': speak(job['text'], job['out'])}
+            result = {'ok': True, 'info': speak(job['text'], job['out'], job.get('voice'))}
         except Exception as error:  # satu kalimat gagal tidak boleh mematikan worker
             result = {'ok': False, 'error': str(error)}
         print(json.dumps(result), file=reply, flush=True)

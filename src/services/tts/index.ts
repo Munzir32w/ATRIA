@@ -3,8 +3,8 @@ import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 
 export interface Tts {
-  /** Menulis WAV ke `output`; mengembalikan ringkasan untuk log. */
-  synthesize(text: string, output: string, signal: AbortSignal): Promise<string | undefined>;
+  /** Menulis WAV ke `output`; mengembalikan ringkasan untuk log. `voice` mengganti sumber suara bawaan. */
+  synthesize(text: string, output: string, signal: AbortSignal, voice?: string): Promise<string | undefined>;
   close(): void;
 }
 
@@ -25,8 +25,8 @@ export class PocketTts implements Tts {
     private readonly timeoutMs = 120_000,
   ) {}
 
-  synthesize(text: string, output: string, signal: AbortSignal): Promise<string | undefined> {
-    const job = this.chain.then(() => this.request(text, output, signal));
+  synthesize(text: string, output: string, signal: AbortSignal, voice?: string): Promise<string | undefined> {
+    const job = this.chain.then(() => this.request(text, output, signal, voice));
     this.chain = job.catch(() => {});
     return job;
   }
@@ -35,7 +35,7 @@ export class PocketTts implements Tts {
     this.stop(new Error('TTS dimatikan'));
   }
 
-  private request(text: string, output: string, signal: AbortSignal): Promise<string | undefined> {
+  private request(text: string, output: string, signal: AbortSignal, voice?: string): Promise<string | undefined> {
     signal.throwIfAborted();
     const worker = (this.worker ??= this.start());
     return new Promise((resolve, reject) => {
@@ -49,7 +49,7 @@ export class PocketTts implements Tts {
         if (error) reject(error);
         else resolve(info);
       };
-      worker.stdin.write(`${JSON.stringify({ text, out: output })}\n`);
+      worker.stdin.write(`${JSON.stringify({ text, out: output, voice })}\n`);
     });
   }
 

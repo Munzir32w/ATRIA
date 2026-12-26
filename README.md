@@ -57,7 +57,7 @@ sh scripts/setup-tts.sh
 
 Belum dipasang atau gagal: jawaban dikirim sebagai teks, stiker tetap dikirim. Kode dan link selalu dikirim sebagai teks. Termux belum didukung untuk TTS.
 
-- Suara: ditiru dari `assets/voice/atria.wav` (dibuat dengan ElevenLabs voice design). Ganti file itu untuk mengganti suara, lalu restart bot.
+- Suara: ditiru dari `assets/voice/atria.wav` (dibuat dengan ElevenLabs voice design). Ganti file itu untuk mengganti suara, lalu restart bot. Pemilik bisa membandingkan sumber suara dengan `.tessuara`.
 - Stiker: taruh gambar transparan di `assets/atria-reactions/<ekspresi>/`, lalu restart. Ekspresi: happy, laughing, angry, sad, confused, thinking, surprised, shy, neutral, smug.
 - Command pemilik: `.stickerlist`, `.stickerinfo <pack-id>`, `.stickercount`, `.stickersearch <ekspresi>`. Ini katalog internal bot, bukan pack yang terpasang di WhatsApp.
 - Model: [anak10thn/pocket-tts-indonesian](https://huggingface.co/anak10thn/pocket-tts-indonesian) (CC-BY-4.0), berbasis Kyutai Pocket TTS.

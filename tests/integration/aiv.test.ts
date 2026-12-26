@@ -102,7 +102,7 @@ describe('.aiv', () => {
     db.registerCommands(registry.all().map((c) => c.name));
     const manager = { configured: true, chat: async () => ({ text: answer }) } as unknown as AiManager;
     const handler = createMessageHandler({
-      config: parseConfig({ TEMP_DIR: join(root, 'temp') }, {}),
+      config: parseConfig({ TEMP_DIR: join(root, 'temp'), OWNER_NUMBER: '6281111111111' }, {}),
       db,
       registry,
       info: { version: '1', status: 'online', messagesProcessed: 0, dependencies: { ffmpeg: true, ytdlp: false } },
@@ -162,6 +162,14 @@ describe('.aiv', () => {
     expect(t.sent().filter((c) => c.audio)).toHaveLength(5);
     expect(t.sent().filter((c) => c.sticker)).toHaveLength(5);
     expect(await readdir(join(root, 'temp'))).toEqual([]);
+  });
+
+  it('.tessuara mengirim satu voice note per sumber suara, hanya untuk pemilik', async () => {
+    const t = setup('x');
+    await t.run('.tessuara', '6281111111111@s.whatsapp.net');
+    expect(t.sent().filter((c) => c.audio)).toHaveLength(4);
+    await t.run('.tessuara');
+    expect(t.sent().filter((c) => c.audio)).toHaveLength(4);
   });
 
   it('command stiker hanya untuk pemilik', async () => {

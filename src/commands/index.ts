@@ -1,5 +1,5 @@
 import { ai } from './ai/index.js';
-import { aiv } from './ai/voice.js';
+import { aiv, tesSuara } from './ai/voice.js';
 import { fbdl, igdl, ttdl } from './downloader/index.js';
 import { owner, ping, runtime, status } from './general/info.js';
 import { help, menu } from './general/menu.js';
@@ -10,7 +10,7 @@ import { stickerCount, stickerInfo, stickerList, stickerSearch } from './sticker
 /** Daftarkan command baru di sini. Menu dan help mengikuti otomatis. */
 export function createRegistry(): CommandRegistry {
   return new CommandRegistry().register(
-    menu, help, ping, runtime, status, owner, ai, aiv, sticker, soundAudio, ttdl, fbdl, igdl,
+    menu, help, ping, runtime, status, owner, ai, aiv, tesSuara, sticker, soundAudio, ttdl, fbdl, igdl,
     stickerList, stickerInfo, stickerCount, stickerSearch,
   );
 }
