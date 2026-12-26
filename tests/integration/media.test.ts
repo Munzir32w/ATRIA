@@ -57,7 +57,7 @@ async function send(text: string, source: string, mediaType = 'documentMessage',
     ai: new AiAssistant(new AiManager([], db, pino({ level: 'silent' })), 'ATRIA'),
     typing: async () => {},
     voiceQueue: new JobQueue(1),
-    tts: { synthesize: async () => {}, close: () => {} },
+    tts: { synthesize: async () => undefined, close: () => {} },
     reactions: { pick: async () => null } as unknown as Reactions,
     download: async () => createReadStream(file(source)),
     send: async (_jid, content) => {

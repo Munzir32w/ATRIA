@@ -7,6 +7,8 @@ export const AI_MODES = ['priority', 'smart', 'manual'] as const;
 export type AiMode = (typeof AI_MODES)[number];
 
 export const MAX_ATTEMPTS = 3;
+// Jatah token saat mengulang jawaban kosong.
+const RETRY_TOKENS = 4096;
 // Lama penyedia dilewati setelah gagal.
 const COOLDOWN_MS: Record<ErrorKind, number> = {
   rate_limit: 60_000,
@@ -98,7 +100,12 @@ export class AiManager {
     let last = new AiError('rate_limit', 'semua penyedia sedang dalam masa jeda');
     for (const provider of this.order()) {
       try {
-        return { ...(await this.attempt(provider, system, messages, signal)), provider: provider.name };
+        const reply = await this.attempt(provider, system, messages, signal).catch((error: unknown) => {
+          // Jawaban kosong sering hanya sesekali atau karena batas token: ulangi sekali dengan jatah lebih besar.
+          if ((error as AiError).kind !== 'empty' || signal.aborted) throw error;
+          return this.attempt({ ...provider, maxTokens: Math.max(provider.maxTokens, RETRY_TOKENS) }, system, messages, signal);
+        });
+        return { ...reply, provider: provider.name };
       } catch (error) {
         last = error as AiError;
         // Permintaan ditolak karena isinya: penyedia lain tidak perlu dicoba.

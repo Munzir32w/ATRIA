@@ -44,6 +44,8 @@ function buildRequest(provider: ProviderConfig, system: string, messages: ChatMe
       },
     };
   }
+  // gpt-oss di Groq: token "berpikir" memakan jatah jawaban, jadi ditekan serendah mungkin.
+  const reasoning = provider.baseUrl.startsWith('https://api.groq.com/') && provider.model.includes('gpt-oss');
   return {
     url: `${provider.baseUrl}/chat/completions`,
     headers: { authorization: `Bearer ${provider.apiKey}` } as Record<string, string>,
@@ -52,14 +54,15 @@ function buildRequest(provider: ProviderConfig, system: string, messages: ChatMe
       messages: [{ role: 'system', content: system }, ...messages],
       [provider.tokenField]: provider.maxTokens,
       ...(temperature !== undefined && { temperature }),
+      ...(reasoning && { reasoning_effort: 'low', include_reasoning: false }),
     },
   };
 }
 
 interface Payload {
   error?: { code?: unknown; message?: string };
-  choices?: { message?: { content?: unknown } }[];
-  usage?: { total_tokens?: number };
+  choices?: { message?: { content?: unknown }; finish_reason?: string }[];
+  usage?: { total_tokens?: number; completion_tokens?: number };
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
   usageMetadata?: { totalTokenCount?: number };
@@ -117,6 +120,10 @@ export async function callProvider(
     text = typeof content === 'string' ? content : '';
     tokens = data.usage?.total_tokens ?? 0;
   }
-  if (!text.trim()) throw new AiError('empty', 'jawaban kosong (mungkin MAX_TOKENS terlalu kecil)');
+  if (!text.trim()) {
+    const reason = data.choices?.[0]?.finish_reason ?? data.candidates?.[0]?.finishReason ?? '?';
+    const used = data.usage?.completion_tokens ?? '?';
+    throw new AiError('empty', `jawaban kosong (finish_reason=${reason}, token keluaran=${used}, batas=${provider.maxTokens})`);
+  }
   return { text: text.trim(), tokens };
 }

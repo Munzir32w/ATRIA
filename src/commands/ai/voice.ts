@@ -20,7 +20,8 @@ async function speak(ctx: CommandContext, answer: string, signal: AbortSignal): 
   try {
     await withTempDir(ctx.config.tempDir, async (dir) => {
       const wav = join(dir, 'speech.wav');
-      await ctx.tts.synthesize(speech, wav, signal);
+      const info = await ctx.tts.synthesize(speech, wav, signal);
+      ctx.logger.info({ info }, 'suara dibuat');
       const note = await toVoiceNote('wav', wav, dir, signal, MAX_AUDIO_SECONDS);
       // `waveform` dibaca Baileys tetapi belum ada di tipenya.
       const content = { audio: note.audio, ptt: true, mimetype: 'audio/ogg; codecs=opus', seconds: note.seconds, waveform: note.waveform };

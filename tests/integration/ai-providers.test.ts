@@ -7,6 +7,7 @@ import { parseAiProviders } from '../../src/config/ai.js';
 import { Database } from '../../src/database/index.js';
 import { AiAssistant } from '../../src/services/ai/assistant.js';
 import { AiManager } from '../../src/services/ai/manager.js';
+import { callProvider } from '../../src/services/ai/providers.js';
 
 type Behave = (response: ServerResponse) => void;
 interface Hit {
@@ -153,5 +154,27 @@ describe('fallback dan error', () => {
     expect(t.manager.setMode('smart')).toBe(true);
     expect(t.manager.order()).toHaveLength(2);
     await expect(t.manager.test()).resolves.toBe('✅ a\n✅ b');
+  });
+});
+
+describe('jawaban kosong', () => {
+  it('diulang sekali di penyedia yang sama dengan jatah token lebih besar', async () => {
+    let call = 0;
+    behave = { a: (res) => (call++ ? openai('jadi') : openai(''))(res) };
+    await expect(setup(['a']).chat()).resolves.toMatchObject({ text: 'jadi' });
+    expect(hits.map((h) => h.body.max_tokens)).toEqual([2048, 4096]);
+  });
+
+  it('gpt-oss di Groq diminta berpikir singkat', async () => {
+    const bodies: any[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+    }) as unknown as typeof fetch;
+    const [groq] = parseAiProviders({ AI_PROVIDERS: 'groq', AI_GROQ_API_KEY: 'k' });
+    await callProvider(groq!, 's', [], AbortSignal.timeout(5000), fake);
+    await callProvider({ ...groq!, model: 'llama' }, 's', [], AbortSignal.timeout(5000), fake);
+    expect(bodies[0]).toMatchObject({ reasoning_effort: 'low', include_reasoning: false, max_completion_tokens: 2048 });
+    expect(bodies[1]).not.toHaveProperty('reasoning_effort');
   });
 });

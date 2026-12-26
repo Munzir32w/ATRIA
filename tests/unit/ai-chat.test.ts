@@ -45,7 +45,7 @@ function setup({ key = 'k', reply = 'Ehehe~ ini jawabannya' } = {}) {
     ai,
     typing: async () => {},
     voiceQueue: new JobQueue(1),
-    tts: { synthesize: async () => {}, close: () => {} },
+    tts: { synthesize: async () => undefined, close: () => {} },
     reactions: { pick: async () => null } as unknown as Reactions,
     download: async () => {
       throw new Error('tidak dipakai');

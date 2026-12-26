@@ -90,6 +90,7 @@ describe('.aiv', () => {
   const tone: Tts = {
     async synthesize(_text, output) {
       await ffmpeg('wav', await sample(), ['-c:a', 'pcm_f32le', output], AbortSignal.timeout(20_000));
+      return undefined;
     },
     close() {},
   };

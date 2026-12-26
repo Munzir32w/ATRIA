@@ -27,7 +27,7 @@ const schema = z.object({
   TTS_PYTHON: z.string().default('./.venv-tts/bin/python'),
   TTS_VOICE: z.string().default('./assets/voice/atria.wav'),
   TTS_MODEL: z.string().default('hf://anak10thn/pocket-tts-indonesian/indonesian_6l.yaml@17257664e384561c957b02ac92edd1a24807f0e5'),
-  TTS_EOS_THRESHOLD: z.coerce.number().default(-6),
+  TTS_EOS_THRESHOLD: z.coerce.number().default(-4),
   TTS_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
 });
 

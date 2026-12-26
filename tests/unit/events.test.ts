@@ -32,7 +32,7 @@ function setup(env: Record<string, string> = {}) {
     ai: new AiAssistant(new AiManager([], db, pino({ level: 'silent' })), 'ATRIA'),
     typing: async () => {},
     voiceQueue: new JobQueue(1),
-    tts: { synthesize: async () => {}, close: () => {} },
+    tts: { synthesize: async () => undefined, close: () => {} },
     reactions: { pick: async () => null } as unknown as Reactions,
     download: async () => {
       throw new Error('tidak dipakai');
