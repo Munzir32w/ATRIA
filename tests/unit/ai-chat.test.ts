@@ -1,3 +1,4 @@
+import type { Game } from '../../src/services/game/index.js';
 import type { Reactions } from '../../src/services/reactions/index.js';
 // Aturan pasif, pemicu balasan, dan pemisahan riwayat lewat handler pesan asli. API AI dipalsukan.
 import type { WAMessage } from 'baileys';
@@ -45,6 +46,8 @@ function setup({ key = 'k', reply = 'Ehehe~ ini jawabannya' } = {}) {
     ai,
     typing: async () => {},
     voiceQueue: new JobQueue(1),
+    game: {} as Game,
+    gameQueue: new JobQueue(1),
     tts: { synthesize: async () => undefined, close: () => {} },
     reactions: { pick: async () => null } as unknown as Reactions,
     download: async () => {

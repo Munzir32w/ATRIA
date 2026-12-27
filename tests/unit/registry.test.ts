@@ -26,6 +26,8 @@ describe('registry', () => {
     expect(createRegistry().all().map((c) => c.name)).toEqual([
       'menu', 'help', 'ping', 'runtime', 'status', 'owner', 'ai', 'aiv', 'tessuara', 's', 'sa', 'ttdl', 'fbdl', 'igdl',
       'stickerlist', 'stickerinfo', 'stickercount', 'stickersearch',
+      'mancing', 'inventory', 'jual', 'kunci', 'koleksi', 'gacha', 'petku', 'pilihpet', 'pet', 'namapet', 'makan', 'lepas',
+      'saldo', 'top',
     ]);
   });
 });

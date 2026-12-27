@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { GameStore } from './game.js';
 
 export interface PackRow {
   id: string;
@@ -48,6 +49,22 @@ const MIGRATIONS = [
   CREATE TABLE IF NOT EXISTS sticker_history (chat TEXT NOT NULL, sticker_id INTEGER NOT NULL, used_at INTEGER NOT NULL);
   `,
   'CREATE INDEX IF NOT EXISTS sticker_history_chat ON sticker_history (chat);',
+  `
+  CREATE TABLE IF NOT EXISTS players (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+    active_pet INTEGER, free_gacha_used INTEGER NOT NULL DEFAULT 0,
+    last_fish INTEGER NOT NULL DEFAULT 0, last_gacha INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS catches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, no INTEGER NOT NULL, name TEXT NOT NULL, rarity TEXT, habitat TEXT,
+    size REAL, weight REAL, price INTEGER NOT NULL DEFAULT 0, url TEXT NOT NULL,
+    locked INTEGER NOT NULL DEFAULT 0, sold_at INTEGER, created_at INTEGER NOT NULL, UNIQUE (player, no));
+  CREATE TABLE IF NOT EXISTS player_pets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, no INTEGER NOT NULL, species TEXT NOT NULL, category TEXT,
+    nickname TEXT, xp INTEGER NOT NULL DEFAULT 0, last_fed INTEGER NOT NULL DEFAULT 0,
+    url TEXT NOT NULL, released_at INTEGER, created_at INTEGER NOT NULL, UNIQUE (player, no));
+  CREATE INDEX IF NOT EXISTS catches_player ON catches (player, sold_at);
+  CREATE INDEX IF NOT EXISTS pets_player ON player_pets (player, released_at);
+  `,
 ];
 
 function migrate(db: DatabaseSync, path: string): void {
@@ -73,12 +90,14 @@ function migrate(db: DatabaseSync, path: string): void {
 /** SQLite bawaan Node: tidak perlu kompilasi modul native di Termux. */
 export class Database {
   private readonly db: DatabaseSync;
+  readonly game: GameStore;
 
   constructor(path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL');
     migrate(this.db, path);
+    this.game = new GameStore(this.db);
   }
 
   /** Baris BOT_NAME, OWNER_NUMBER, atau PREFIX di tabel settings menimpa .env. */

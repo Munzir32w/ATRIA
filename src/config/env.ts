@@ -24,6 +24,7 @@ const schema = z.object({
   MAX_FILE_SIZE: z.coerce.number().int().positive().default(16 * 1024 * 1024),
   MAX_DOWNLOAD_SIZE: z.coerce.number().int().positive().default(50 * 1024 * 1024),
   MAX_CONCURRENT_JOBS: z.coerce.number().int().min(1).max(8).default(2),
+  ATRIA_PLAY_KEY: z.string().trim().min(1).max(200).optional(),
   TTS_PYTHON: z.string().default('./.venv-tts/bin/python'),
   TTS_VOICE: z.string().default('./assets/voice/atria.wav'),
   TTS_MODEL: z.string().default('hf://anak10thn/pocket-tts-indonesian/indonesian_6l.yaml@17257664e384561c957b02ac92edd1a24807f0e5'),
@@ -42,6 +43,7 @@ export function parseConfig(fileEnv: Vars, processEnv: Vars, overrides: Vars = {
   const env = result.data;
   return {
     ai: parseAiProviders(raw),
+    atriaPlayKey: env.ATRIA_PLAY_KEY,
     botName: env.BOT_NAME,
     ownerNumber: env.OWNER_NUMBER,
     prefix: env.PREFIX,

@@ -64,6 +64,27 @@ Belum dipasang atau gagal: jawaban dikirim sebagai teks, stiker tetap dikirim. K
 - Command pemilik: `.stickerlist`, `.stickerinfo <pack-id>`, `.stickercount`, `.stickersearch <ekspresi>`. Ini katalog internal bot, bukan pack yang terpasang di WhatsApp.
 - Model: [anak10thn/pocket-tts-indonesian](https://huggingface.co/anak10thn/pocket-tts-indonesian) (CC-BY-4.0), berbasis Kyutai Pocket TTS.
 
+## Mancing dan pet
+
+Hasilnya diundi website [ATRIA Play](https://atria-play.hatchable.site). Isi kuncinya di `.env` server (tempel sendirian, lalu restart):
+
+```bash
+read -rsp "ATRIA_PLAY_KEY: " K && echo "ATRIA_PLAY_KEY=$K" >> .env && unset K
+```
+
+| Command | Fungsi |
+|---|---|
+| `.mancing` | Memancing (jeda 30 detik); hasil dikirim dengan link berisi kartu ikan |
+| `.inventory` (`.tas`, `.inv`) | Ikan di tas, maksimal 100 |
+| `.jual <nomor>` · `.jual semua` · `.kunci <nomor>` | Menjual dan mengunci ikan |
+| `.koleksi` | Spesies yang pernah ditangkap |
+| `.gacha` | Mengundi pet: pertama gratis, lalu 🪙100 (jeda 60 detik, maksimal 30 pet) |
+| `.petku` · `.pilihpet <nomor>` · `.pet` · `.namapet <nama>` | Mengurus pet |
+| `.makan` · `.lepas <nomor>` | Memberi makan (🪙10, +10 XP, tiap 6 jam) dan melepas pet |
+| `.saldo` (`.koin`) · `.top` (`.leaderboard`) | Koin kamu dan peringkatnya |
+
+Nomor ikan dan pet tetap, tidak bergeser setelah dijual atau dilepas. Angka permainan ada di `src/services/game/rules.ts`.
+
 ## Stiker dan audio
 
 | Kirim | Hasil |

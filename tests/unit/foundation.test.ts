@@ -1,3 +1,4 @@
+import type { Game } from '../../src/services/game/index.js';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,6 +59,8 @@ function setup(extra: Partial<HandlerDeps> = {}) {
     send,
     queue: new JobQueue(1),
     voiceQueue: new JobQueue(1),
+    game: {} as Game,
+    gameQueue: new JobQueue(1),
     linkPreview: async () => null,
     ai: new AiAssistant(new AiManager([], db, logger), 'ATRIA'),
     tts: { synthesize: async () => undefined, close: () => {} },
@@ -179,7 +182,7 @@ describe('migrasi database', () => {
     new Database(path).close();
     expect((await readdir(dir)).filter((n) => n.endsWith('.bak'))).toEqual(['atria.db.v0.bak']);
     const check = new DatabaseSync(path);
-    expect(check.prepare('PRAGMA user_version').get()!.user_version).toBe(2);
+    expect(check.prepare('PRAGMA user_version').get()!.user_version).toBe(3);
     check.close();
     await rm(dir, { recursive: true, force: true });
   });

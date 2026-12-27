@@ -6,6 +6,7 @@ import type { Config } from '../config/env.js';
 import type { Database } from '../database/index.js';
 import type { Dependencies } from '../platform/index.js';
 import type { AiAssistant } from '../services/ai/assistant.js';
+import type { Game } from '../services/game/index.js';
 import type { JobQueue } from '../queue/index.js';
 import type { Reactions } from '../services/reactions/index.js';
 import type { Tts } from '../services/tts/index.js';
@@ -38,6 +39,9 @@ export interface CommandContext {
   reactions: Reactions;
   /** Antrean `.aiv`, terpisah supaya menunggu AI/TTS tidak menahan pekerjaan media. */
   voiceQueue: JobQueue;
+  game: Game;
+  /** Antrean `.mancing` dan `.gacha`: satu undian per pengguna. */
+  gameQueue: JobQueue;
   /** Riwayat AI terpisah per chat dan per pengirim. */
   conversationKey: string;
   typing(): Promise<void>;

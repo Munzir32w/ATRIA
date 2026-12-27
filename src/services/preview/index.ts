@@ -7,15 +7,30 @@ import type { Logger } from 'pino';
 import { ffmpeg, probe } from '../media/ffmpeg.js';
 import { saveStream, withTempDir } from '../media/files.js';
 import { IMAGE_DEMUXERS, sniffFile } from '../media/sniff.js';
+import { BASE_URL } from '../atria-play/client.js';
 
 const TTL_MS = 60 * 60_000;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const ENTITIES: Record<string, string> = { '&amp;': '&', '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>' };
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', lt: '<', gt: '>' };
+const MAX_CACHE = 50; // tiap hasil mancing punya URL sendiri
+// Di halaman ini gambar pratinjau harus dari domainnya sendiri.
+const SAME_ORIGIN_IMAGE = [new URL(BASE_URL).origin];
 
-const meta = (html: string, name: string) =>
-  new RegExp(`<meta property="og:${name}" content="([^"]*)"`)
-    .exec(html)?.[1]
-    ?.replace(/&(amp|quot|#39|lt|gt);/g, (entity) => ENTITIES[entity]!);
+function decode(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|quot|lt|gt));/gi, (entity, dec, hex, name: string) => {
+    if (name) return ENTITIES[name.toLowerCase()]!;
+    const code = parseInt(dec ?? hex, dec ? 10 : 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
+}
+
+const allowedImage = (link: string, image: string) =>
+  !SAME_ORIGIN_IMAGE.includes(new URL(link).origin) || URL.parse(image)?.origin === new URL(link).origin;
+
+const meta = (html: string, name: string) => {
+  const value = new RegExp(`<meta property="og:${name}" content="([^"]*)"`).exec(html)?.[1];
+  return value === undefined ? undefined : decode(value);
+};
 
 export interface PreviewDeps {
   upload: WAMediaUploadFunction;
@@ -26,7 +41,7 @@ export interface PreviewDeps {
 
 /**
  * Pratinjau link (judul + gambar) dibuat oleh pengirim, jadi bot harus menyusunnya sendiri.
- * HANYA untuk link tetap milik bot: jangan dipakai untuk link dari pengguna (SSRF).
+ * HANYA untuk link milik bot (repo dan ATRIA Play): jangan dipakai untuk link dari pengguna (SSRF).
  */
 export function createLinkPreview({ upload, tempDir, logger, request = fetch }: PreviewDeps) {
   const cache = new Map<string, { at: number; value: WAUrlInfo }>();
@@ -59,7 +74,8 @@ export function createLinkPreview({ upload, tempDir, logger, request = fetch }: 
     const hit = cache.get(link);
     if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
     try {
-      const signal = AbortSignal.timeout(10_000);
+      // Kartu hasil undian bisa lambat dibuat server.
+      const signal = AbortSignal.timeout(20_000);
       const page = await request(link, { signal });
       const html = page.ok ? await page.text() : '';
       const title = meta(html, 'title');
@@ -71,10 +87,13 @@ export function createLinkPreview({ upload, tempDir, logger, request = fetch }: 
         description: meta(html, 'description'),
       };
       const image = meta(html, 'image');
-      if (image) {
+      if (image && allowedImage(link, image)) {
         await addThumbnail(info, image, signal).catch((error: unknown) => logger.warn({ err: error }, 'gambar pratinjau gagal'));
       }
-      if (info.jpegThumbnail) cache.set(link, { at: Date.now(), value: info });
+      if (info.jpegThumbnail) {
+        cache.set(link, { at: Date.now(), value: info });
+        if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value!);
+      }
       return info;
     } catch (error) {
       logger.warn({ err: error }, 'pratinjau link gagal');

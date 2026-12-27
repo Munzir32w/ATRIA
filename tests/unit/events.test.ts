@@ -1,3 +1,4 @@
+import type { Game } from '../../src/services/game/index.js';
 import type { WAMessage } from 'baileys';
 import { pino } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,8 @@ function setup(env: Record<string, string> = {}) {
     ai: new AiAssistant(new AiManager([], db, pino({ level: 'silent' })), 'ATRIA'),
     typing: async () => {},
     voiceQueue: new JobQueue(1),
+    game: {} as Game,
+    gameQueue: new JobQueue(1),
     tts: { synthesize: async () => undefined, close: () => {} },
     reactions: { pick: async () => null } as unknown as Reactions,
     download: async () => {

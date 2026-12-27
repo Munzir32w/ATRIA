@@ -1,3 +1,4 @@
+import type { Game } from '../../src/services/game/index.js';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -110,6 +111,8 @@ describe('.aiv', () => {
       send,
       queue: new JobQueue(1),
       voiceQueue: new JobQueue(2),
+      game: {} as Game,
+      gameQueue: new JobQueue(1),
       linkPreview: async () => null,
       ai: new AiAssistant(manager, 'ATRIA'),
       tts,

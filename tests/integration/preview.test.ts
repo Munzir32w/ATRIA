@@ -48,6 +48,29 @@ describe.skipIf(spawnSync('ffmpeg', ['-version']).status !== 0)('pratinjau link'
     expect(request).toHaveBeenCalledTimes(2); // halaman + gambar, sekali saja
   });
 
+  it('link hasil game: entitas numerik didekode, gambar dari domain lain ditolak, cache dibatasi', async () => {
+    const site = 'https://atria-play.hatchable.site';
+    const request = vi.fn(async (url: unknown) => {
+      const link = String(url);
+      if (link.includes('/result/')) {
+        const host = link.endsWith('jahat') ? 'https://lain.example' : site;
+        return new Response(`<meta property="og:title" content="Ikan &#38; Pet &#x2728;" />
+<meta property="og:image" content="${host}/api/img/1" />`);
+      }
+      return new Response(new Uint8Array(image));
+    });
+    const preview = make(request as typeof fetch);
+    expect((await preview(`${site}/result/jahat`))?.jpegThumbnail).toBeUndefined();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect((await preview(`${site}/result/0`))?.title).toBe('Ikan & Pet ✨');
+    for (let i = 1; i <= 50; i++) await preview(`${site}/result/${i}`);
+    request.mockClear();
+    await preview(`${site}/result/50`); // masih di cache
+    expect(request).not.toHaveBeenCalled();
+    await preview(`${site}/result/0`); // sudah dibuang
+    expect(request).toHaveBeenCalled();
+  }, 120_000);
+
   it('tidak pernah menggagalkan pesan', async () => {
     const offline = async () => Promise.reject(new Error('offline'));
     await expect(make(offline as typeof fetch)(LINK)).resolves.toBeNull();

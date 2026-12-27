@@ -8,7 +8,11 @@ export function setupLifecycle(logger: Logger, cleanup: () => Promise<void>) {
   async function shutdown(code: number, reason: string): Promise<void> {
     if (closing) return;
     closing = true;
-    logger.info(`mematikan bot (${reason})`);
+    try {
+      logger.info(`mematikan bot (${reason})`);
+    } catch {
+      // Terminalnya sudah ditutup; pembersihan tetap jalan.
+    }
     setTimeout(() => process.exit(code), 10_000).unref();
     try {
       await cleanup();
@@ -17,7 +21,9 @@ export function setupLifecycle(logger: Logger, cleanup: () => Promise<void>) {
     }
     process.exit(code);
   }
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void shutdown(0, signal));
+  // SIGHUP: dikirim saat sesi tmux atau terminal ditutup.
+  process.stdout.on('error', () => {});
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => void shutdown(0, signal));
   process.on('unhandledRejection', (error) => logger.error({ err: error }, 'promise tidak tertangani'));
   process.on('uncaughtException', (error) => {
     logger.fatal({ err: error }, 'error fatal');

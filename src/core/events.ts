@@ -23,6 +23,7 @@ import { resolveUserId, type Self } from './identity.js';
 import { createRateLimiter } from './rate-limit.js';
 import type { JobQueue } from '../queue/index.js';
 import type { AiAssistant } from '../services/ai/assistant.js';
+import type { Game } from '../services/game/index.js';
 import type { Reactions } from '../services/reactions/index.js';
 import type { Tts } from '../services/tts/index.js';
 import { UserError } from '../utils/errors.js';
@@ -42,6 +43,8 @@ export interface HandlerDeps {
   tts: Tts;
   reactions: Reactions;
   voiceQueue: JobQueue;
+  game: Game;
+  gameQueue: JobQueue;
   typing: (chat: string) => Promise<void>;
   self?: () => Self;
   pnForLid?: (lid: string) => Promise<string | null>;
@@ -69,7 +72,7 @@ export function isOwnerKey(key: WAMessageKey, ownerNumber: string | undefined): 
   return ids.some((id) => !!id && isPnUser(id) === true && jidDecode(id)?.user === ownerNumber);
 }
 
-export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, tts, reactions, voiceQueue, typing, self = () => ({}), pnForLid = async () => null, groups, middlewares = [], now }: HandlerDeps) {
+export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, tts, reactions, voiceQueue, game, gameQueue, typing, self = () => ({}), pnForLid = async () => null, groups, middlewares = [], now }: HandlerDeps) {
   const limit = createRateLimiter(now);
   const seen = new Set<string>();
 
@@ -176,6 +179,8 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       tts,
       reactions,
       voiceQueue,
+      game,
+      gameQueue,
       // Di chat pribadi, pesan akun sendiri dan pesan lawan bicara punya riwayat terpisah.
       conversationKey: `${chat}|${message.key.fromMe ? 'me' : sender}`,
       typing: () => typing(chat),

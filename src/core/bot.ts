@@ -10,6 +10,8 @@ import { checkDependencies, platformLabel } from '../platform/index.js';
 import { JobQueue } from '../queue/index.js';
 import { AiAssistant } from '../services/ai/assistant.js';
 import { AiManager } from '../services/ai/manager.js';
+import { AtriaPlay } from '../services/atria-play/client.js';
+import { Game } from '../services/game/index.js';
 import { GroupDirectory } from '../services/group/directory.js';
 import { cleanTempDirs } from '../services/media/files.js';
 import { createLinkPreview } from '../services/preview/index.js';
@@ -59,6 +61,8 @@ export async function startBot(): Promise<void> {
   const ai = new AiAssistant(new AiManager(config.ai, db, logger), config.botName);
   const queue = new JobQueue(config.maxConcurrentJobs);
   const voiceQueue = new JobQueue(2);
+  const gameQueue = new JobQueue(3);
+  const game = new Game(db.game, new AtriaPlay(config.atriaPlayKey, logger));
   const tts = new PocketTts(
     config.tts.python,
     [join(ROOT, 'scripts', 'tts_worker.py'), '--config', config.tts.model, '--voice', config.tts.voice, `--eos=${config.tts.eosThreshold}`, `--temp=${config.tts.temperature}`],
@@ -163,6 +167,8 @@ export async function startBot(): Promise<void> {
       tts,
       reactions,
       voiceQueue,
+      game,
+      gameQueue,
       typing: (chat) => connection.socket.sendPresenceUpdate('composing', chat),
       groups,
       self: () => ({ id: connection.socket.user?.id, lid: connection.socket.user?.lid }),
@@ -185,6 +191,7 @@ export async function startBot(): Promise<void> {
   const shutdown = setupLifecycle(logger, async () => {
     queue.shutdown();
     voiceQueue.shutdown();
+    gameQueue.shutdown();
     tts.close();
     await connection.stop();
     db.close();

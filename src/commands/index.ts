@@ -1,6 +1,7 @@
 import { ai } from './ai/index.js';
 import { aiv, tesSuara } from './ai/voice.js';
 import { fbdl, igdl, ttdl } from './downloader/index.js';
+import { gameCommands } from './game/index.js';
 import { owner, ping, runtime, status } from './general/info.js';
 import { help, menu } from './general/menu.js';
 import { CommandRegistry } from './registry.js';
@@ -12,5 +13,6 @@ export function createRegistry(): CommandRegistry {
   return new CommandRegistry().register(
     menu, help, ping, runtime, status, owner, ai, aiv, tesSuara, sticker, soundAudio, ttdl, fbdl, igdl,
     stickerList, stickerInfo, stickerCount, stickerSearch,
+    ...gameCommands,
   );
 }
