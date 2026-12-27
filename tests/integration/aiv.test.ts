@@ -1,5 +1,5 @@
 import type { Game } from '../../src/services/game/index.js';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +58,24 @@ describe('katalog stiker reaksi', () => {
     expect(db.stickers()).toHaveLength(20);
     expect(await readdir(out)).toHaveLength(20);
   });
+
+  it('gambar yang ditukar menggantikan stiker lama; folder sumber kosong tidak mematikan semuanya', async () => {
+    const source = join(root, 'swap');
+    const folder = join(source, 'smug');
+    await mkdir(folder, { recursive: true });
+    const other = new Database(':memory:');
+    const catalog = new Reactions(other, source, join(root, 'swap-out'), root, logger);
+    await copyFile(join(SOURCES, 'smug', 'smug.webp'), join(folder, 'a.webp'));
+    await catalog.sync();
+    await copyFile(join(SOURCES, 'sad', 'cry.webp'), join(folder, 'a.webp'));
+    expect((await catalog.sync()).added).toBe(1);
+    expect(other.stickers().map((s) => s.status)).toEqual(['missing', 'ok']);
+    expect(other.usableStickers('smug')).toHaveLength(1);
+    await rm(folder, { recursive: true });
+    await catalog.sync();
+    expect(other.stickers().every((s) => s.status === 'ok')).toBe(true);
+    other.close();
+  }, 60_000);
 
   it('tidak mengulang stiker yang baru dipakai di chat yang sama', async () => {
     const ids: number[] = [];

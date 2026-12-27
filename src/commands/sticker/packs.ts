@@ -11,7 +11,7 @@ export const stickerList: Command = {
   name: 'stickerlist',
   description: 'Daftar pack stiker reaksi',
   async run(ctx) {
-    const stickers = ctx.db.stickers();
+    const stickers = ctx.db.stickers().filter((s) => s.status === 'ok');
     const rows = ctx.db.packs().map((p) => `• ${p.id}\n  ${p.title} — ${stickers.filter((s) => s.packId === p.id).length} stiker (${p.status})`);
     await ctx.reply(rows.length ? `Katalog stiker ATRIA\n\n${rows.join('\n')}` : 'Katalog stikernya masih kosong.');
   },

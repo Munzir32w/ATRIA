@@ -66,10 +66,11 @@ export class Reactions {
         }
       }
     }
-    // Stiker yang sumbernya sudah tidak ada tetap dipakai selama hasil konversinya utuh.
+    // Gambar yang diganti atau dihapus tidak dikirim lagi (datanya tetap disimpan). Kalau folder
+    // sumbernya kosong sama sekali (salah taruh), stiker yang sudah jadi tetap dipakai.
     for (const row of this.db.stickers()) {
       if (seen.has(row.sourceHash)) continue;
-      const status = (await this.read(row)) ? 'ok' : 'missing';
+      const status = !seen.size && (await this.read(row)) ? 'ok' : 'missing';
       if (status !== row.status) this.db.setStickerStatus(row.id, status);
     }
     return result;
