@@ -22,7 +22,7 @@ function pageOf(ctx: CommandContext, count: number): { page: number; pages: numb
   return { page: Math.min(Math.max(1, Math.trunc(Number(ctx.args[0])) || 1), pages), pages };
 }
 
-/** Semua command game mencatat nama tampilan untuk `.top`. */
+/** Semua command game mencatat nama tampilan untuk peringkat. */
 function game(command: Omit<Command, 'category' | 'permission'>): Command {
   return {
     ...command,
@@ -62,8 +62,10 @@ export const inventory = game({
   async run(ctx) {
     const { prefix } = ctx.config;
     const { count, value } = ctx.game.store.bagTotals(ctx.sender);
+    const badges = ctx.db.social.badges(ctx.sender);
+    const badgeLine = badges.length ? [`🏅 Lencana: ${badges.join(', ')}`] : [];
     if (!count) {
-      await ctx.reply(`Tasmu masih kosong. Coba ${prefix}mancing yaa~ 🎣`);
+      await ctx.reply([`Tasmu masih kosong. Coba ${prefix}mancing yaa~ 🎣`, ...badgeLine].join('\n'));
       return;
     }
     const { page, pages } = pageOf(ctx, count);
@@ -80,6 +82,7 @@ export const inventory = game({
         '',
         `Nilai semua ikan: ${coins(value)}`,
         `Koin: ${coins(ctx.game.available(ctx.sender))}`,
+        ...badgeLine,
         `Jual: ${prefix}jual <nomor> atau ${prefix}jual semua`,
       ].join('\n'),
     );
@@ -219,14 +222,4 @@ export const saldo = game({
   },
 });
 
-export const top = game({
-  name: 'top',
-  aliases: ['leaderboard'],
-  description: '10 pemilik koin terbanyak',
-  async run(ctx) {
-    const rows = ctx.game.store.top().map((p, i) => `${i + 1}. ${displayName(p.name)} — ${coins(p.balance)}`);
-    await ctx.reply(rows.length ? `🏆 Koin terbanyak\n${rows.join('\n')}` : 'Belum ada yang punya koin. Jadi yang pertama yuk~');
-  },
-});
-
-export const gameCommands = [mancing, inventory, jual, kunci, koleksi, gacha, petku, pilihpet, pet, namapet, makan, lepas, saldo, top];
+export const gameCommands = [mancing, inventory, jual, kunci, koleksi, gacha, petku, pilihpet, pet, namapet, makan, lepas, saldo];

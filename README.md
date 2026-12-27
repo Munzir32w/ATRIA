@@ -85,6 +85,37 @@ read -rsp "ATRIA_PLAY_KEY: " K && echo "ATRIA_PLAY_KEY=$K" >> .env && unset K
 
 Nomor ikan dan pet tetap, tidak bergeser setelah dijual atau dilepas. Angka permainan ada di `src/services/game/rules.ts`.
 
+## Manajemen grup
+
+Khusus admin grup (pemilik bot selalu boleh). Yang bertanda \* juga butuh akun bot jadi admin. Semua fitur otomatis **mati** sampai dinyalakan di grup itu.
+
+| Command | Fungsi |
+|---|---|
+| `.tagall` · `.hidetag <pesan>` | Mention semua anggota (jeda 1 menit) |
+| `.groupinfo` (semua anggota) · `.linkgroup`\* · `.revoke`\* | Info dan link undangan |
+| `.welcome` · `.goodbye` `on/off/set <teks>/reset` | Kode: `{user}` `{grup}` `{jumlah}` |
+| `.antilink on/kick/off/allow <domain>/remove <domain>`\* | Hapus link dari anggota |
+| `.antispam on [jumlah] [detik]/off`\* | Bawaan 6 pesan per 5 detik |
+| `.setname`\* · `.setdesc`\* · `.promote`\* · `.demote`\* · `.kick`\* · `.add`\* · `.mute`\* · `.unmute`\* | Kelola grup |
+
+## Utilitas
+
+| Command | Fungsi | Layanan |
+|---|---|---|
+| `.calc` · `.qr` · `.readqr` · `.toimg` | Kalkulator, QR, stiker ke gambar | lokal |
+| `.translate` (`.tr`) · `.define` | Terjemahan dan arti kata | penyedia AI yang sudah diatur |
+| `.weather` (`.cuaca`) | Cuaca 3 hari | Open-Meteo |
+| `.shortlink` · `.ssweb` | Link pendek, screenshot web | is.gd, thum.io |
+| `.tourl` | Media jadi link **publik** 24 jam | Litterbox |
+| `.tts` · `.stt` | Teks ke suara, suara ke teks | pocket-tts lokal, Groq Whisper |
+| `.remind 10m/2j/1hari/14:30 <pesan>` · `list` · `hapus <id>` | Pengingat | lokal |
+
+## Permainan dan sosial
+
+- Game: `.truth` `.dare` `.fact` `.quote` `.joke` `.motivation` `.quiz` `.mathquiz` `.family100` `.suit` `.ship` `.tictactoe`. Jawaban kuis dikirim sebagai pesan biasa; `.quiz nyerah` untuk menyerah. Soal ada di `assets/games/*.json` dan bisa diedit tanpa restart.
+- Sosial: `.profile` `.level` (`.rank`) `.daily` `.streak` `.rep` `.afk` `.top [koin|xp]` (`.leaderboard`).
+- Satu dompet 🪙 untuk mancing, pet, hadiah harian, dan game (koin dari game maksimal 🪙200 per hari). XP didapat dari memakai command (paling cepat tiap menit), `.daily`, dan game.
+
 ## Stiker dan audio
 
 | Kirim | Hasil |

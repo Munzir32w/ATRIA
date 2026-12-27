@@ -1,0 +1,114 @@
+[
+ {
+  "q": "Sebutkan benda yang ada di dapur",
+  "a": [
+   "kompor",
+   "panci",
+   "wajan",
+   "pisau",
+   "piring",
+   "sendok",
+   "kulkas"
+  ]
+ },
+ {
+  "q": "Sebutkan buah berwarna merah",
+  "a": [
+   "apel",
+   "stroberi",
+   "semangka",
+   "ceri",
+   "delima",
+   "rambutan"
+  ]
+ },
+ {
+  "q": "Sebutkan hewan peliharaan",
+  "a": [
+   "kucing",
+   "anjing",
+   "ikan",
+   "burung",
+   "kelinci",
+   "hamster"
+  ]
+ },
+ {
+  "q": "Sebutkan alat tulis",
+  "a": [
+   "pensil",
+   "pulpen",
+   "penghapus",
+   "penggaris",
+   "spidol",
+   "rautan"
+  ]
+ },
+ {
+  "q": "Sebutkan kendaraan di jalan raya",
+  "a": [
+   "motor",
+   "mobil",
+   "bus",
+   "truk",
+   "sepeda",
+   "becak",
+   "angkot"
+  ]
+ },
+ {
+  "q": "Sebutkan makanan khas Indonesia",
+  "a": [
+   "rendang",
+   "sate",
+   "nasi goreng",
+   "bakso",
+   "gado gado",
+   "soto",
+   "rawon"
+  ]
+ },
+ {
+  "q": "Sebutkan yang dibawa saat hujan",
+  "a": [
+   "payung",
+   "jas hujan",
+   "jaket",
+   "sandal"
+  ]
+ },
+ {
+  "q": "Sebutkan profesi di rumah sakit",
+  "a": [
+   "dokter",
+   "perawat",
+   "apoteker",
+   "bidan",
+   "satpam",
+   "petugas kebersihan"
+  ]
+ },
+ {
+  "q": "Sebutkan olahraga memakai bola",
+  "a": [
+   "sepak bola",
+   "basket",
+   "voli",
+   "futsal",
+   "tenis",
+   "golf",
+   "bowling"
+  ]
+ },
+ {
+  "q": "Sebutkan yang ada di kamar tidur",
+  "a": [
+   "kasur",
+   "bantal",
+   "guling",
+   "selimut",
+   "lemari",
+   "lampu"
+  ]
+ }
+]

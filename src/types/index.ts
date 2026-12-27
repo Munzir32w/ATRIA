@@ -7,6 +7,10 @@ import type { Database } from '../database/index.js';
 import type { Dependencies } from '../platform/index.js';
 import type { AiAssistant } from '../services/ai/assistant.js';
 import type { Game } from '../services/game/index.js';
+import type { Sessions } from '../services/game/sessions.js';
+import type { GroupApi } from '../services/group/actions.js';
+import type { GroupDirectory } from '../services/group/directory.js';
+import type { Self } from '../core/identity.js';
 import type { JobQueue } from '../queue/index.js';
 import type { Reactions } from '../services/reactions/index.js';
 import type { Tts } from '../services/tts/index.js';
@@ -20,7 +24,23 @@ export interface BotInfo {
   dependencies: Dependencies;
 }
 
+/** Layanan untuk command grup, utilitas, permainan, dan sosial. */
+export interface Features {
+  groupApi: GroupApi;
+  groups: GroupDirectory;
+  sessions: Sessions;
+  cooldowns: Map<string, number>;
+  /** Untuk layanan web luar. */
+  request: typeof fetch;
+  /** Folder bank soal. */
+  bankDir: string;
+  self: () => Self;
+  /** ID tetap seseorang dari JID mention atau balasan. */
+  userId: (jid: string) => Promise<string>;
+}
+
 export interface CommandContext {
+  features: Features;
   args: string[];
   rawArgs: string;
   isOwner: boolean;

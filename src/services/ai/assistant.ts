@@ -65,6 +65,22 @@ export class AiAssistant {
     this.recent.set(sender, [...times, this.now()]);
   }
 
+  /** Tugas sekali jalan (terjemahan, definisi): tanpa persona dan tanpa riwayat. */
+  async tool(sender: string, system: string, input: string): Promise<string> {
+    if (this.busy.has(sender)) throw new UserError('Sebentar ya, aku masih menjawab yang tadi (๑˃ᴗ˂)ﻭ');
+    this.checkRate(sender);
+    this.busy.add(sender);
+    try {
+      const reply = await this.manager.chat(system, [{ role: 'user', content: input }], AbortSignal.timeout(90_000));
+      return stripMark(reply.text).trim().slice(0, 3500);
+    } catch (error) {
+      if (!(error instanceof AiError)) throw error;
+      throw new UserError('Uwaa~ aku lagi tidak bisa menghubungi AI-nya (｡•́︿•̀｡) Coba lagi sebentar ya!');
+    } finally {
+      this.busy.delete(sender);
+    }
+  }
+
   /** Mengembalikan satu atau beberapa pesan siap kirim. */
   async ask(question: Question): Promise<string[]> {
     return formatAnswer(await this.converse(question, '', stripMark));

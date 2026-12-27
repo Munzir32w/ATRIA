@@ -27,7 +27,7 @@ import type { Game } from '../services/game/index.js';
 import type { Reactions } from '../services/reactions/index.js';
 import type { Tts } from '../services/tts/index.js';
 import { UserError } from '../utils/errors.js';
-import type { BotInfo, Command, CommandContext } from '../types/index.js';
+import type { BotInfo, Command, CommandContext, Features } from '../types/index.js';
 
 export interface HandlerDeps {
   config: Config;
@@ -51,6 +51,9 @@ export interface HandlerDeps {
   groups?: GroupDirectory;
   /** Berjalan untuk setiap pesan masuk, sebelum command. `true` = berhenti di sini. */
   middlewares?: Middleware[];
+  features?: Features;
+  /** Setelah command berhasil (XP dan streak). */
+  onCommand?: (userId: string, pushName: string | null | undefined) => void;
   now?: () => number;
 }
 
@@ -72,7 +75,14 @@ export function isOwnerKey(key: WAMessageKey, ownerNumber: string | undefined): 
   return ids.some((id) => !!id && isPnUser(id) === true && jidDecode(id)?.user === ownerNumber);
 }
 
-export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, tts, reactions, voiceQueue, game, gameQueue, typing, self = () => ({}), pnForLid = async () => null, groups, middlewares = [], now }: HandlerDeps) {
+const CONTENT = ['conversation', 'extendedTextMessage', 'imageMessage', 'videoMessage', 'audioMessage', 'stickerMessage', 'documentMessage'] as const;
+
+function hasContent(message: WAMessage): boolean {
+  const content = normalizeMessageContent(message.message);
+  return !!content && CONTENT.some((key) => content[key]);
+}
+
+export function createMessageHandler({ config, db, registry, info, logger, send, download, queue, linkPreview, ai, tts, reactions, voiceQueue, game, gameQueue, typing, self = () => ({}), pnForLid = async () => null, groups, middlewares = [], features = {} as Features, onCommand, now }: HandlerDeps) {
   const limit = createRateLimiter(now);
   const seen = new Set<string>();
 
@@ -116,8 +126,15 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
     const text = extractText(message.message);
     const isOwner = isOwnerKey(message.key, config.ownerNumber);
     const userId = await resolveUserId(message.key, self(), pnForLid);
-    for (const middleware of middlewares) {
-      if (await middleware({ message, chat, userId, text, isOwner })) return;
+    // Reaksi, hapus pesan, dan sinkronisasi bukan "pesan" bagi antispam atau AFK.
+    if (hasContent(message)) {
+      for (const middleware of middlewares) {
+        const stop = await middleware({ message, chat, userId, text, isOwner }).catch((error: unknown) => {
+          logger.warn({ err: error }, 'middleware gagal');
+          return false;
+        });
+        if (stop) return;
+      }
     }
     const parsed = parseCommand(text, config.prefix);
 
@@ -182,6 +199,7 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       game,
       gameQueue,
       // Di chat pribadi, pesan akun sendiri dan pesan lawan bicara punya riwayat terpisah.
+      features,
       conversationKey: `${chat}|${message.key.fromMe ? 'me' : sender}`,
       typing: () => typing(chat),
       config,
@@ -193,6 +211,7 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
     try {
       if (followUp) await answer(context, text.trim());
       else await command.run(context);
+      onCommand?.(userId, message.pushName);
       db.recordUsage(sender, command.name);
     } catch (error) {
       if (error instanceof UserError) {

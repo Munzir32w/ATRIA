@@ -2,6 +2,8 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { GameStore } from './game.js';
+import { GroupStore } from './group.js';
+import { SocialStore } from './social.js';
 
 export interface PackRow {
   id: string;
@@ -65,6 +67,29 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS catches_player ON catches (player, sold_at);
   CREATE INDEX IF NOT EXISTS pets_player ON player_pets (player, released_at);
   `,
+  `
+  CREATE TABLE group_settings (
+    chat TEXT PRIMARY KEY, welcome INTEGER NOT NULL DEFAULT 0, welcome_text TEXT, goodbye INTEGER NOT NULL DEFAULT 0,
+    goodbye_text TEXT, antilink TEXT NOT NULL DEFAULT 'off', antispam INTEGER NOT NULL DEFAULT 0,
+    spam_max INTEGER NOT NULL DEFAULT 6, spam_seconds INTEGER NOT NULL DEFAULT 5);
+  CREATE TABLE group_domains (chat TEXT NOT NULL, domain TEXT NOT NULL, PRIMARY KEY (chat, domain));
+  ALTER TABLE players ADD COLUMN xp INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE players ADD COLUMN last_xp INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE players ADD COLUMN streak INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE players ADD COLUMN active_day TEXT;
+  ALTER TABLE players ADD COLUMN daily_day TEXT;
+  ALTER TABLE players ADD COLUMN rep INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE players ADD COLUMN afk_reason TEXT;
+  ALTER TABLE players ADD COLUMN afk_since INTEGER;
+  ALTER TABLE players ADD COLUMN game_day TEXT;
+  ALTER TABLE players ADD COLUMN game_coins INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE user_items (player TEXT NOT NULL, item TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (player, item));
+  CREATE TABLE rep_log (giver TEXT NOT NULL, day TEXT NOT NULL, receiver TEXT NOT NULL, PRIMARY KEY (giver, day));
+  CREATE TABLE reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, player TEXT NOT NULL, at INTEGER NOT NULL, text TEXT NOT NULL);
+  CREATE INDEX reminders_at ON reminders (at);
+  CREATE INDEX players_xp ON players (xp);
+  CREATE INDEX players_balance ON players (balance);
+  `,
 ];
 
 function migrate(db: DatabaseSync, path: string): void {
@@ -91,6 +116,8 @@ function migrate(db: DatabaseSync, path: string): void {
 export class Database {
   private readonly db: DatabaseSync;
   readonly game: GameStore;
+  readonly group: GroupStore;
+  readonly social: SocialStore;
 
   constructor(path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -98,6 +125,8 @@ export class Database {
     this.db.exec('PRAGMA journal_mode = WAL');
     migrate(this.db, path);
     this.game = new GameStore(this.db);
+    this.group = new GroupStore(this.db);
+    this.social = new SocialStore(this.db);
   }
 
   /** Baris BOT_NAME, OWNER_NUMBER, atau PREFIX di tabel settings menimpa .env. */

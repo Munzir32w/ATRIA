@@ -26,8 +26,12 @@ describe('registry', () => {
     expect(createRegistry().all().map((c) => c.name)).toEqual([
       'menu', 'help', 'ping', 'runtime', 'status', 'owner', 'ai', 'aiv', 'tessuara', 's', 'sa', 'ttdl', 'fbdl', 'igdl',
       'stickerlist', 'stickerinfo', 'stickercount', 'stickersearch',
-      'mancing', 'inventory', 'jual', 'kunci', 'koleksi', 'gacha', 'petku', 'pilihpet', 'pet', 'namapet', 'makan', 'lepas',
-      'saldo', 'top',
+      'tagall', 'hidetag', 'groupinfo', 'linkgroup', 'revoke', 'welcome', 'goodbye', 'antilink', 'antispam', 'setname', 'setdesc',
+      'promote', 'demote', 'kick', 'add', 'mute', 'unmute',
+      'calc', 'translate', 'define', 'weather', 'qr', 'readqr', 'shortlink', 'ssweb', 'toimg', 'tourl', 'tts', 'stt', 'remind',
+      'mancing', 'inventory', 'jual', 'kunci', 'koleksi', 'gacha', 'petku', 'pilihpet', 'pet', 'namapet', 'makan', 'lepas', 'saldo',
+      'truth', 'dare', 'fact', 'quote', 'joke', 'motivation', 'quiz', 'mathquiz', 'family100', 'suit', 'ship', 'tictactoe',
+      'profile', 'level', 'daily', 'streak', 'rep', 'afk', 'top',
     ]);
   });
 });

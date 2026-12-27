@@ -12,6 +12,16 @@ import { AiAssistant } from '../services/ai/assistant.js';
 import { AiManager } from '../services/ai/manager.js';
 import { AtriaPlay } from '../services/atria-play/client.js';
 import { Game } from '../services/game/index.js';
+import { gameAnswers } from '../services/game/answers.js';
+import { expiredText } from '../services/game/play.js';
+import { Sessions } from '../services/game/sessions.js';
+import { greetMembers } from '../services/group/members.js';
+import { groupProtection } from '../services/group/protection.js';
+import { afkWatch, recordActivity } from '../services/social/index.js';
+import { deliverReminders } from '../services/utility/reminders.js';
+import { displayName } from '../commands/game/index.js';
+import { resolveUserId } from './identity.js';
+import type { Features } from '../types/index.js';
 import { GroupDirectory } from '../services/group/directory.js';
 import { cleanTempDirs } from '../services/media/files.js';
 import { createLinkPreview } from '../services/preview/index.js';
@@ -148,7 +158,35 @@ export async function startBot(): Promise<void> {
   });
 
   const groups = new GroupDirectory((jid) => connection.socket.groupMetadata(jid));
-  connection.socket.ev.on('group-participants.update', ({ id }) => groups.invalidate(id));
+  const send = (...args: Parameters<typeof connection.socket.sendMessage>) => connection.socket.sendMessage(...args);
+  const self = () => ({ id: connection.socket.user?.id, lid: connection.socket.user?.lid });
+  const pnForLid = (lid: string) => connection.socket.signalRepository.lidMapping.getPNForLID(lid);
+  const userId = (jid: string) => resolveUserId({ remoteJid: jid }, self(), pnForLid);
+  const prefix = () => config.prefix;
+  const sessions = new Sessions((chat, session) => {
+    send(chat, { text: expiredText(session) }).catch((error: unknown) => logger.warn({ err: error }, 'pesan waktu habis gagal'));
+  });
+  const features: Features = {
+    groups,
+    sessions,
+    self,
+    userId,
+    cooldowns: new Map(),
+    request: fetch,
+    bankDir: join(ROOT, 'assets', 'games'),
+    groupApi: {
+      participants: (jid, ids, action) => connection.socket.groupParticipantsUpdate(jid, ids, action),
+      subject: (jid, value) => connection.socket.groupUpdateSubject(jid, value),
+      description: (jid, value) => connection.socket.groupUpdateDescription(jid, value),
+      setting: (jid, value) => connection.socket.groupSettingUpdate(jid, value),
+      inviteCode: (jid) => connection.socket.groupInviteCode(jid),
+      revoke: (jid) => connection.socket.groupRevokeInvite(jid),
+    },
+  };
+  connection.socket.ev.on('group-participants.update', (event) => {
+    groups.invalidate(event.id);
+    void greetMembers({ store: db.group, metadata: (jid) => groups.get(jid), send, self, logger }, event);
+  });
   connection.socket.ev.on('groups.update', (updates) => {
     for (const { id } of updates) if (id) groups.invalidate(id);
   });
@@ -161,7 +199,7 @@ export async function startBot(): Promise<void> {
       registry,
       info,
       logger,
-      send: (...args) => connection.socket.sendMessage(...args),
+      send,
       queue,
       ai,
       tts,
@@ -171,8 +209,19 @@ export async function startBot(): Promise<void> {
       gameQueue,
       typing: (chat) => connection.socket.sendPresenceUpdate('composing', chat),
       groups,
-      self: () => ({ id: connection.socket.user?.id, lid: connection.socket.user?.lid }),
-      pnForLid: (lid) => connection.socket.signalRepository.lidMapping.getPNForLID(lid),
+      self,
+      pnForLid,
+      features,
+      // Urutan: proteksi grup dulu (bisa menghapus pesan), lalu AFK, lalu jawaban permainan.
+      middlewares: [
+        groupProtection({ store: db.group, groups, api: features.groupApi, send, self, logger }),
+        afkWatch({ store: db.social, send: (chat, content, quoted) => send(chat, content, quoted ? { quoted } : undefined), self, userId, prefix, logger }),
+        gameAnswers({ sessions, store: db.social, send: (chat, content, quoted) => send(chat, content, { quoted }), timezone: config.timezone, prefix }),
+      ],
+      onCommand: (id, pushName) => {
+        if (pushName) db.game.setName(id, displayName(pushName));
+        recordActivity(db.social, id, config.timezone);
+      },
       linkPreview: createLinkPreview({
         upload: (...args) => connection.socket.waUploadToServer(...args),
         tempDir: config.tempDir,
@@ -188,7 +237,17 @@ export async function startBot(): Promise<void> {
     }),
   );
 
+  let delivering = false;
+  const reminders = setInterval(() => {
+    if (delivering || info.status !== 'online') return;
+    delivering = true;
+    void deliverReminders(db.social, send, logger).finally(() => (delivering = false));
+  }, 15_000);
+  reminders.unref();
+
   const shutdown = setupLifecycle(logger, async () => {
+    clearInterval(reminders);
+    sessions.shutdown();
     queue.shutdown();
     voiceQueue.shutdown();
     gameQueue.shutdown();

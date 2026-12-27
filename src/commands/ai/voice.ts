@@ -10,7 +10,7 @@ import { extractText } from '../parser.js';
 
 const MAX_AUDIO_SECONDS = 30;
 
-async function sendVoice(ctx: CommandContext, text: string, signal: AbortSignal, source?: string): Promise<void> {
+export async function sendVoice(ctx: CommandContext, text: string, signal: AbortSignal, source?: string): Promise<void> {
   await withTempDir(ctx.config.tempDir, async (dir) => {
     const wav = join(dir, 'speech.wav');
     const info = await ctx.tts.synthesize(text, wav, signal, source);

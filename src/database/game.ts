@@ -79,9 +79,6 @@ export class GameStore {
   setCooldown(id: string, column: 'last_fish' | 'last_gacha', time: number): void {
     this.run(`UPDATE players SET ${column} = ? WHERE id = ?`, time, id);
   }
-  top(): { name: string; balance: number }[] {
-    return this.all('SELECT name, balance FROM players WHERE balance > 0 ORDER BY balance DESC, id LIMIT 10');
-  }
 
   addCatch(player: string, fish: Omit<Catch, 'no' | 'locked'>, time: number): number {
     return this.transaction(() => {
