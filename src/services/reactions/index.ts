@@ -120,7 +120,7 @@ export class Reactions {
     if (!demuxer) throw new Error('format gambar tidak dikenal');
     const pack = row?.expression === expression ? { id: row.packId, title: this.db.pack(row.packId)!.title } : this.packFor(expression);
     await withTempDir(this.tempDir, async (dir) => {
-      const webp = await imageToSticker(demuxer, path, dir, AbortSignal.timeout(60_000));
+      const webp = await imageToSticker(demuxer, path, dir, AbortSignal.timeout(60_000), 'contain');
       const data = withStickerInfo(webp, { id: pack.id, name: pack.title, publisher: AUTHOR });
       const file = `${sourceHash}.webp`;
       // Tulis lalu rename: proses yang mati di tengah jalan tidak meninggalkan file setengah jadi.

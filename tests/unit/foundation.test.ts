@@ -182,7 +182,7 @@ describe('migrasi database', () => {
     new Database(path).close();
     expect((await readdir(dir)).filter((n) => n.endsWith('.bak'))).toEqual(['atria.db.v0.bak']);
     const check = new DatabaseSync(path);
-    expect(check.prepare('PRAGMA user_version').get()!.user_version).toBe(4);
+    expect(check.prepare('PRAGMA user_version').get()!.user_version).toBe(5);
     check.close();
     await rm(dir, { recursive: true, force: true });
   });

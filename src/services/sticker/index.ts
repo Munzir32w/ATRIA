@@ -9,14 +9,18 @@ export const STATIC_LIMIT = 100 * 1024;
 export const ANIMATED_LIMIT = 500 * 1024;
 // Stiker bersuara boleh lebih besar, jadi gambarnya tidak perlu dikompres habis-habisan.
 export const SOUND_STICKER_LIMIT = 950 * 1024;
+/** Potong tengah jadi 1:1. */
 const square = (px: number) =>
+  `scale=${px}:${px}:force_original_aspect_ratio=increase:flags=lanczos,crop=${px}:${px},format=rgba,setsar=1`;
+/** Gambar utuh di kanvas 1:1 (untuk stiker reaksi, supaya hiasannya tidak terpotong). */
+const contain = (px: number) =>
   `scale=${px}:${px}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba,pad=${px}:${px}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1`;
-const SQUARE = square(512);
 
-export async function imageToSticker(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal): Promise<Buffer> {
+export async function imageToSticker(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, fit: 'crop' | 'contain' = 'crop'): Promise<Buffer> {
+  const filter = fit === 'crop' ? square(512) : contain(512);
   const output = join(dir, 'sticker.webp');
   for (const quality of [80, 55, 30, 10]) {
-    await ffmpeg(demuxer, path, ['-vf', SQUARE, '-frames:v', '1', '-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', String(quality), output], signal);
+    await ffmpeg(demuxer, path, ['-vf', filter, '-frames:v', '1', '-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', String(quality), output], signal);
     const data = await readFile(output);
     if (data.length <= STATIC_LIMIT) return data;
   }

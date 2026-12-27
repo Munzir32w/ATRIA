@@ -101,14 +101,14 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
   }, 60_000);
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it('.s gambar: WebP statis 512x512 dengan latar transparan', async () => {
+  it('.s gambar lebar dipotong tengah jadi 1:1, tanpa tepi kosong', async () => {
     const sent = await send('.s', 'wide.png', 'imageMessage');
     const data = stickerOf(sent);
     expect(webp(data)).toMatchObject({ width: 512, height: 512, animated: false });
     expect(data.length).toBeLessThanOrEqual(STATIC_LIMIT);
     writeFileSync(file('out.webp'), data);
     const rgba = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file('out.webp'), '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], { maxBuffer: 2 ** 22 });
-    expect(rgba[3]).toBe(0); // pojok kosong
+    expect(rgba[3]).toBe(255); // pojok terisi, bukan diberi tepi
     expect(rgba[(256 * 512 + 256) * 4 + 3]).toBe(255); // tengah
     expect(textsOf(sent)).toContain('Yatta');
   });

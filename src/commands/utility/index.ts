@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ffmpeg } from '../../services/media/ffmpeg.js';
 import { IMAGE_DEMUXERS } from '../../services/media/sniff.js';
 import { cleanSpeech, cutSpeech } from '../../services/tts/text.js';
+import { generateImage } from '../../services/image/cloudflare.js';
 import { calculate } from '../../services/utility/calc.js';
 import { qrPng, readQr } from '../../services/utility/qr.js';
 import { MAX_REMINDER_MS, reminderTime } from '../../services/utility/time.js';
@@ -16,7 +17,7 @@ import { withMedia } from './media.js';
 const MAX_REMINDERS = 10;
 const MAX_TRANSCRIBE_SECONDS = 600;
 
-type Definition = Pick<Command, 'name' | 'description' | 'usage' | 'run' | 'aliases'>;
+type Definition = Pick<Command, 'name' | 'description' | 'usage' | 'run' | 'aliases' | 'limit'>;
 const utility = (command: Definition): Command => ({ category: 'UTILITY', permission: 'all', ...command });
 
 const web = (ctx: CommandContext, signal?: AbortSignal) => ({ request: ctx.features.request, logger: ctx.logger, ...(signal && { signal }) });
@@ -33,6 +34,26 @@ async function askTool(ctx: CommandContext, system: string, input: string): Prom
   return ctx.ai.tool(ctx.sender, system, input);
 }
 
+export const imageCommand: Command = {
+  name: 'img',
+  category: 'AI',
+  description: 'Membuat gambar dari teks (Cloudflare AI)',
+  usage: 'img <deskripsi gambar>',
+  permission: 'all',
+  limit: true,
+  async run(ctx) {
+    const config = ctx.config.image;
+    if (!config) throw new UserError('Pembuat gambar belum diatur pemilik aku (CLOUDFLARE_ACCOUNT_ID dan CLOUDFLARE_API_TOKEN)');
+    const prompt = need(ctx, ctx.rawArgs || quotedText(ctx), 'img kucing astronot di bulan, gaya anime');
+    if (prompt.length > 1000) throw new UserError('Deskripsinya maksimal 1000 huruf yaa~');
+    await ctx.queue.run(ctx.sender, async (signal) => {
+      await ctx.typing().catch(() => {});
+      const image = await generateImage(prompt, config, { request: ctx.features.request, logger: ctx.logger, signal });
+      await ctx.send({ image, caption: `🎨 ${prompt.slice(0, 200)}` });
+    });
+  },
+};
+
 export const utilityCommands: Command[] = [
   utility({
     name: 'calc',
@@ -45,6 +66,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'translate',
+    limit: true,
     aliases: ['tr'],
     description: 'Terjemahkan teks',
     usage: 'translate <bahasa> <teks> (atau balas pesan)',
@@ -58,6 +80,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'define',
+    limit: true,
     description: 'Arti sebuah kata',
     usage: 'define <kata>',
     async run(ctx) {
@@ -69,6 +92,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'weather',
+    limit: true,
     aliases: ['cuaca'],
     description: 'Cuaca dan prakiraan 3 hari',
     usage: 'weather <kota>',
@@ -88,6 +112,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'readqr',
+    limit: true,
     description: 'Membaca QR Code dari gambar',
     usage: 'readqr (balas gambar)',
     async run(ctx) {
@@ -100,6 +125,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'shortlink',
+    limit: true,
     description: 'Memperpendek link (is.gd)',
     usage: 'shortlink <url>',
     async run(ctx) {
@@ -111,6 +137,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'ssweb',
+    limit: true,
     description: 'Screenshot halaman web (lewat thum.io)',
     usage: 'ssweb <url>',
     async run(ctx) {
@@ -132,6 +159,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'toimg',
+    limit: true,
     description: 'Stiker menjadi gambar',
     usage: 'toimg (balas stiker)',
     async run(ctx) {
@@ -145,6 +173,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'tourl',
+    limit: true,
     description: 'Unggah media jadi link publik (24 jam)',
     usage: 'tourl (balas media)',
     async run(ctx) {
@@ -168,6 +197,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'tts',
+    limit: true,
     description: 'Teks menjadi suara ATRIA',
     usage: 'tts <teks> (atau balas pesan)',
     async run(ctx) {
@@ -185,6 +215,7 @@ export const utilityCommands: Command[] = [
   }),
   utility({
     name: 'stt',
+    limit: true,
     description: 'Suara menjadi teks (Groq Whisper)',
     usage: 'stt (balas voice note)',
     async run(ctx) {

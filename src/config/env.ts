@@ -35,6 +35,12 @@ const schema = z.object({
         return false;
       }
     }, 'zona waktu tidak dikenal'),
+  CLOUDFLARE_ACCOUNT_ID: z.string().trim().regex(/^[a-f0-9]{32}$/i, 'harus 32 karakter heksadesimal').optional(),
+  CLOUDFLARE_API_TOKEN: z.string().trim().min(20).max(200).optional(),
+  CLOUDFLARE_IMAGE_MODEL: z.string().regex(/^@cf\/[a-z0-9._/-]+$/i).default('@cf/black-forest-labs/flux-1-schnell'),
+  RPGM_ACCESS: z.enum(['owner', 'all']).default('owner'),
+  RPGM_MAX_FILE_MB: z.coerce.number().int().positive().max(1400).default(200),
+  RPGM_TIMEOUT_MIN: z.coerce.number().int().positive().max(720).default(90),
   ATRIA_PLAY_KEY: z.string().trim().min(1).max(200).optional(),
   TTS_PYTHON: z.string().default('./.venv-tts/bin/python'),
   TTS_VOICE: z.string().default('./assets/voice/atria.wav'),
@@ -55,6 +61,11 @@ export function parseConfig(fileEnv: Vars, processEnv: Vars, overrides: Vars = {
   return {
     ai: parseAiProviders(raw),
     atriaPlayKey: env.ATRIA_PLAY_KEY,
+    image:
+      env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
+        ? { accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, model: env.CLOUDFLARE_IMAGE_MODEL }
+        : undefined,
+    rpgm: { access: env.RPGM_ACCESS, maxBytes: env.RPGM_MAX_FILE_MB * 1024 * 1024, timeoutMs: env.RPGM_TIMEOUT_MIN * 60_000 },
     timezone: env.TIMEZONE,
     botName: env.BOT_NAME,
     ownerNumber: env.OWNER_NUMBER,

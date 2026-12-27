@@ -154,7 +154,7 @@ describe('pasif di grup', () => {
       category: 'GENERAL',
       description: '-',
       permission: 'all',
-      run: (ctx) => ctx.send({ sticker: Buffer.from('x') }),
+      run: async (ctx) => void (await ctx.send({ sticker: Buffer.from('x') })),
     });
     await t.say('.media');
     await t.say('lucu banget', { replyTo: t.lastId() });

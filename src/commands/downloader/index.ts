@@ -4,6 +4,8 @@ import { findUrl, resolveShareLink, validateUrl, type Downloader } from '../../s
 import { facebook } from '../../services/downloader/FacebookDownloader.js';
 import { instagram } from '../../services/downloader/InstagramDownloader.js';
 import { tiktok } from '../../services/downloader/TikTokDownloader.js';
+import { twitter } from '../../services/downloader/TwitterDownloader.js';
+import { UserError } from '../../utils/errors.js';
 import { withTempDir } from '../../services/media/files.js';
 import type { Command, CommandContext } from '../../types/index.js';
 import { extractText } from '../parser.js';
@@ -14,20 +16,18 @@ function linkFrom(ctx: CommandContext): string | undefined {
   return findUrl(ctx.rawArgs) ?? findUrl(extractText(quoted));
 }
 
-function downloadCommand(name: string, alias: string, downloader: Downloader): Command {
+function downloadCommand(name: string, alias: string | null, downloader: Downloader): Command {
   return {
     name,
-    aliases: [alias],
+    ...(alias && { aliases: [alias] }),
     category: 'DOWNLOADER',
+    limit: true,
     description: `Mengunduh video ${downloader.name}`,
     usage: `${name} <link>`,
     permission: 'all',
     async run(ctx) {
       const raw = linkFrom(ctx);
-      if (!raw) {
-        await ctx.reply(`Kirim link-nya juga yaa~ contoh: ${ctx.config.prefix}${name} https://...`);
-        return;
-      }
+      if (!raw) throw new UserError(`Kirim link-nya juga yaa~ contoh: ${ctx.config.prefix}${name} https://...`);
       const url = validateUrl(raw, downloader);
       await ctx.queue.run(ctx.sender, async (signal) => {
         const key = await ctx.reply(`Tunggu sebentar yaa~ aku ambil videonya dari ${downloader.name} 🐱✨`);
@@ -46,3 +46,4 @@ function downloadCommand(name: string, alias: string, downloader: Downloader): C
 export const ttdl = downloadCommand('ttdl', 'tt', tiktok);
 export const fbdl = downloadCommand('fbdl', 'fb', facebook);
 export const igdl = downloadCommand('igdl', 'ig', instagram);
+export const xdl = downloadCommand('xdl', 'x', twitter);

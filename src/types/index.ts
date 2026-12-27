@@ -10,6 +10,9 @@ import type { Game } from '../services/game/index.js';
 import type { Sessions } from '../services/game/sessions.js';
 import type { GroupApi } from '../services/group/actions.js';
 import type { GroupDirectory } from '../services/group/directory.js';
+import type { RpgmJobs } from '../services/rpgm/job.js';
+import type { AniList } from '../services/waifu/anilist.js';
+import type { Claims } from '../services/waifu/claims.js';
 import type { Self } from '../core/identity.js';
 import type { JobQueue } from '../queue/index.js';
 import type { Reactions } from '../services/reactions/index.js';
@@ -24,6 +27,12 @@ export interface BotInfo {
   dependencies: Dependencies;
 }
 
+export interface PreviewCard {
+  title: string;
+  description: string;
+  image: string;
+}
+
 /** Layanan untuk command grup, utilitas, permainan, dan sosial. */
 export interface Features {
   groupApi: GroupApi;
@@ -35,6 +44,9 @@ export interface Features {
   /** Folder bank soal. */
   bankDir: string;
   self: () => Self;
+  anilist: AniList;
+  claims: Claims;
+  rpgm: RpgmJobs;
   /** ID tetap seseorang dari JID mention atau balasan. */
   userId: (jid: string) => Promise<string>;
 }
@@ -49,11 +61,12 @@ export interface CommandContext {
   message: WAMessage;
   reply(text: string): Promise<WAMessageKey | undefined>;
   edit(key: WAMessageKey, text: string): Promise<void>;
-  send(content: AnyMessageContent): Promise<void>;
+  send(content: AnyMessageContent): Promise<WAMessageKey | undefined>;
   download(message: WAMessage, signal: AbortSignal): Promise<Readable>;
   queue: JobQueue;
   /** Hanya untuk link tetap milik bot. */
-  linkPreview(link: string): Promise<WAUrlInfo | null>;
+  /** `card`: pratinjau disusun dari data yang sudah ada, tanpa membaca halamannya. */
+  linkPreview(link: string, card?: PreviewCard): Promise<WAUrlInfo | null>;
   ai: AiAssistant;
   tts: Tts;
   reactions: Reactions;
@@ -92,6 +105,8 @@ export interface Command {
   usage?: string;
   /** `admin`: admin grup (pemilik bot selalu lolos). Otomatis hanya di grup. */
   permission: 'all' | 'admin' | 'owner';
+  /** Memakai satu limit harian (boleh bergantung argumen). */
+  limit?: boolean | ((args: string[]) => boolean);
   groupOnly?: boolean;
   /** Akun bot harus admin grup. Otomatis hanya di grup. */
   botAdmin?: boolean;

@@ -1,4 +1,8 @@
+import { coins } from '../../services/game/rules.js';
+import { quota } from '../../services/limit/tiers.js';
+import { dayOf } from '../../services/utility/time.js';
 import { formatUptime } from '../../utils/format.js';
+import { displayName } from '../game/index.js';
 import { CATEGORIES, type Command, type CommandContext } from '../../types/index.js';
 
 const REPOSITORY = 'https://github.com/Munzir32w/ATRIA.git';
@@ -7,34 +11,70 @@ const REPOSITORY = 'https://github.com/Munzir32w/ATRIA.git';
 const enabled = ({ registry, db, isOwner }: CommandContext) =>
   registry.all().filter((c) => db.isEnabled(c.name) && (c.permission !== 'owner' || isOwner));
 
+/** Nama yang bisa diketik setelah `.menu` untuk tiap kategori. */
+const MENU_NAMES: Record<Command['category'], string[]> = {
+  GENERAL: ['general', 'umum'],
+  AI: ['ai'],
+  DOWNLOADER: ['download', 'downloader'],
+  STICKER: ['sticker', 'stiker'],
+  GROUP: ['group', 'grup'],
+  UTILITY: ['tools', 'tool', 'alat', 'utility', 'utilities'],
+  GAME: ['game', 'games'],
+  SOCIAL: ['social', 'sosial'],
+};
+
+function profile(ctx: CommandContext): string[] {
+  const { sender, db, config, isOwner } = ctx;
+  const { label, daily, left } = quota(db.social, sender, isOwner, dayOf(Date.now(), config.timezone));
+  return [
+    `│  👤 ${displayName(ctx.message.pushName)}`,
+    `│  🪙 Uang   : ${coins(db.social.profile(sender).balance)}`,
+    `│  🏷️ Status : ${label}`,
+    `│  🎟️ Limit  : ${daily === Infinity ? 'unlimited' : `${left}/${daily} hari ini`}`,
+    '│',
+  ];
+}
+
 export const menu: Command = {
   name: 'menu',
   aliases: ['m'],
   category: 'GENERAL',
-  description: 'Menampilkan menu utama',
-  usage: 'menu [kategori]',
+  description: 'Menampilkan menu',
+  usage: 'menu [kategori|all]',
   permission: 'all',
   async run(ctx) {
     const { config, info } = ctx;
     const list = enabled(ctx);
-    // `.menu sticker` atau `.menu group`: satu kategori saja. Selain itu menu penuh.
-    const wanted = ctx.args[0]?.toUpperCase();
-    const only = Object.entries(CATEGORIES).find(
-      ([key, label]) => !!wanted && (label.startsWith(wanted) || key === wanted) && list.some((c) => c.category === key),
-    )?.[0];
+    const wanted = ctx.args[0]?.toLowerCase() ?? '';
+    const categories = Object.keys(CATEGORIES) as Command['category'][];
+    const only = categories.find((c) => MENU_NAMES[c].includes(wanted));
+    const all = wanted === 'all' || wanted === 'semua';
+
     // Tanpa garis kanan: font WhatsApp tidak monospace, jadi pasti miring.
     const lines = [`╭───── 🌸 ${config.botName} BOT ─────╮`, '│'];
-    for (const [category, label] of Object.entries(CATEGORIES)) {
-      const commands = list.filter((c) => c.category === category && (!only || only === category));
-      if (commands.length) lines.push(`│  ୨୧ ${label}`, ...commands.map((c) => `│  ${config.prefix}${c.name}`), '│');
+    if (all || only) {
+      for (const category of only ? [only] : categories) {
+        const commands = list.filter((c) => c.category === category);
+        if (commands.length) lines.push(`│  ୨୧ ${CATEGORIES[category]}`, ...commands.map((c) => `│  ${config.prefix}${c.name}`), '│');
+      }
+      lines.push('╰────────────────╯', `Ketik ${config.prefix}help <command> untuk panduannya yaa~ ✨`);
+      await ctx.reply(lines.join('\n'));
+      return;
+    }
+
+    lines.push(...profile(ctx));
+    for (const category of categories) {
+      const count = list.filter((c) => c.category === category).length;
+      if (count) lines.push(`│  ୨୧ ${config.prefix}menu ${MENU_NAMES[category][0]} (${count} perintah)`);
     }
     lines.push(
+      `│  ୨୧ ${config.prefix}menu all (${list.length} perintah)`,
+      '│',
       '╰────────────────╯',
       `Versi  : ${info.version}`,
       `Status : ${info.status === 'online' ? 'Online' : 'Menyambung'}`,
       `Uptime : ${formatUptime(process.uptime())}`,
       '',
-      `Ketik ${config.prefix}help untuk panduannya yaa~ ✨`,
       `Powered by ${config.botName} ✨`,
       `Repository: ${REPOSITORY}`,
     );

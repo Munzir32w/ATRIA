@@ -29,6 +29,9 @@ import { qrPng, readQr } from '../../src/services/utility/qr.js';
 import { deliverReminders } from '../../src/services/utility/reminders.js';
 import { dayOf, reminderTime } from '../../src/services/utility/time.js';
 import { publicUrl } from '../../src/services/utility/web.js';
+import type { RpgmJobs } from '../../src/services/rpgm/job.js';
+import type { AniList } from '../../src/services/waifu/anilist.js';
+import type { Claims } from '../../src/services/waifu/claims.js';
 import type { Features } from '../../src/types/index.js';
 
 const BANKS = fileURLToPath(new URL('../../assets/games', import.meta.url));
@@ -78,6 +81,7 @@ function setup(options: { botAdmin?: boolean; web?: (url: string, init?: Request
   const prefix = () => '.';
   const features: Features = {
     groups, groupApi, sessions, self, userId, cooldowns: new Map(), request: request as unknown as typeof fetch, bankDir: BANKS,
+    anilist: {} as AniList, claims: {} as Claims, rpgm: {} as RpgmJobs,
   };
   const chat = vi.fn(async (_system: string, messages: { content: string }[]) => ({ text: `hasil: ${messages.at(-1)!.content}` }));
   const handler = createMessageHandler({
@@ -440,7 +444,7 @@ describe('sosial', () => {
   it('semua command punya help, dan menu memuat delapan kategori', async () => {
     const t = setup();
     for (const command of createRegistry().all()) expect(command.description.length).toBeGreaterThan(3);
-    await t.say('.menu', ADMIN, { key: { fromMe: true } });
+    await t.say('.menu all', ADMIN, { key: { fromMe: true } });
     for (const label of ['GENERAL', 'AI', 'DOWNLOADER', 'STICKER', 'GROUP MANAGEMENT', 'UTILITIES', 'GAMES', 'SOCIAL']) expect(t.last()).toContain(label);
   });
 });

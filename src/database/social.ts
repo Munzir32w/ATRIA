@@ -13,6 +13,14 @@ export interface Profile {
   afkSince: number | null;
 }
 
+export interface Waifu {
+  charId: number;
+  kind: 'waifu' | 'husbu';
+  name: string;
+  series: string;
+  url: string;
+}
+
 export interface Reminder {
   id: number;
   chat: string;
@@ -37,6 +45,44 @@ export class SocialStore {
   profile(id: string): Profile {
     this.run('INSERT OR IGNORE INTO players (id) VALUES (?)', id);
     return this.db.prepare(`SELECT ${PROFILE} FROM players WHERE id = ?`).get(id) as unknown as Profile;
+  }
+
+  tier(id: string): 'vip' | 'vvip' | null {
+    const row = this.db.prepare('SELECT tier FROM players WHERE id = ?').get(id) as { tier: 'vip' | 'vvip' | null } | undefined;
+    return row?.tier ?? null;
+  }
+  setTier(id: string, tier: 'vip' | 'vvip' | null): void {
+    this.profile(id);
+    this.run('UPDATE players SET tier = ? WHERE id = ?', tier, id);
+  }
+  limitUsed(id: string, day: string): number {
+    const row = this.db.prepare('SELECT limit_used AS used FROM players WHERE id = ? AND limit_day = ?').get(id, day);
+    return (row as { used: number } | undefined)?.used ?? 0;
+  }
+  /** Pakai satu limit; false kalau jatah hari itu habis. Satu pernyataan, jadi aman saat bersamaan. */
+  takeLimit(id: string, day: string, max: number): boolean {
+    this.profile(id);
+    return !!this.run(
+      `UPDATE players SET limit_used = CASE WHEN limit_day IS ? THEN limit_used + 1 ELSE 1 END, limit_day = ?
+       WHERE id = ? AND (limit_day IS NOT ? OR limit_used < ?)`,
+      day, day, id, day, max,
+    ).changes;
+  }
+  refundLimit(id: string, day: string): void {
+    this.run('UPDATE players SET limit_used = MAX(0, limit_used - 1) WHERE id = ? AND limit_day = ?', id, day);
+  }
+
+  /** false kalau sudah punya karakter itu. */
+  addWaifu(player: string, w: Waifu, time: number): boolean {
+    return !!this.run(
+      'INSERT OR IGNORE INTO waifus (player, char_id, kind, name, series, url, claimed_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      player, w.charId, w.kind, w.name, w.series, w.url, time,
+    ).changes;
+  }
+  waifus(player: string, kind: Waifu['kind']): Waifu[] {
+    return this.db
+      .prepare('SELECT char_id AS charId, kind, name, series, url FROM waifus WHERE player = ? AND kind = ? ORDER BY claimed_at, char_id')
+      .all(player, kind) as unknown as Waifu[];
   }
 
   /** Dipanggil setiap command berhasil. Streak dihitung per hari, XP paling cepat tiap menit. */

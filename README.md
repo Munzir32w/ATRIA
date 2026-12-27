@@ -116,6 +116,27 @@ Khusus admin grup (pemilik bot selalu boleh). Yang bertanda \* juga butuh akun b
 - Sosial: `.profile` `.level` (`.rank`) `.daily` `.streak` `.rep` `.afk` `.top [koin|xp]` (`.leaderboard`).
 - Satu dompet 🪙 untuk mancing, pet, hadiah harian, dan game (koin dari game maksimal 🪙200 per hari). XP didapat dari memakai command (paling cepat tiap menit), `.daily`, dan game.
 
+## Status user dan limit harian
+
+| Status | Limit per hari | Cara |
+|---|---|---|
+| Gratis | 10 | bawaan |
+| VIP | 100 | `.addvip @user` atau nomor |
+| VVIP | tidak terbatas | `.addvvip @user` |
+| Dev | tidak terbatas | pemilik bot |
+
+`.delvip` mengembalikan ke Gratis. Yang memakai limit: `.ai` `.aiv` `.img` `.s` `.sa`, semua downloader, `.translate` `.define` `.weather` `.shortlink` `.ssweb` `.toimg` `.tourl` `.readqr` `.tts` `.stt`, `.w` `.husbu`, dan `.rpgm translate`. Menu, game, sosial, grup, `.calc`, dan `.qr` gratis. Yang gagal tidak memotong limit.
+
+`.bot off` / `.bot on` (pemilik, di grup) mematikan atau menyalakan bot di grup itu.
+
+## Waifu, gambar, dan RPGM
+
+- `.w` (waifu) dan `.husbu`: karakter dari AniList; klaim dengan reaksi ♥️ dalam 5 menit. Hanya karakter yang tercatat berumur 18+. Daftar: `.waifulist` `.husbulist`.
+- `.img <deskripsi>`: Cloudflare Workers AI; isi `CLOUDFLARE_ACCOUNT_ID` dan `CLOUDFLARE_API_TOKEN`. Permintaan seksual ditolak.
+- `.rpgm translate [id|en|es|fr|de]`: kirim ZIP game RPG Maker 2000/2003 sebagai dokumen dengan caption itu, atau balas dokumennya. `.rpgm status`, `.rpgm batal`. Teks game dikirim ke Google/Microsoft lewat endpoint tidak resmi. Bawaan hanya pemilik (`RPGM_ACCESS=all` untuk semua).
+
+Stiker (`.s`, `.sa`) otomatis dipotong tengah menjadi 1:1.
+
 ## Stiker dan audio
 
 | Kirim | Hasil |

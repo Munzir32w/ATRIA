@@ -41,7 +41,7 @@ export interface PreviewDeps {
 
 /**
  * Pratinjau link (judul + gambar) dibuat oleh pengirim, jadi bot harus menyusunnya sendiri.
- * HANYA untuk link milik bot (repo dan ATRIA Play): jangan dipakai untuk link dari pengguna (SSRF).
+ * HANYA untuk link yang disusun bot (repo, ATRIA Play, AniList): jangan untuk link dari pengguna (SSRF).
  */
 export function createLinkPreview({ upload, tempDir, logger, request = fetch }: PreviewDeps) {
   const cache = new Map<string, { at: number; value: WAUrlInfo }>();
@@ -70,23 +70,23 @@ export function createLinkPreview({ upload, tempDir, logger, request = fetch }: 
     });
   }
 
-  return async (link: string): Promise<WAUrlInfo | null> => {
+  return async (link: string, card?: { title: string; description: string; image: string }): Promise<WAUrlInfo | null> => {
     const hit = cache.get(link);
     if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
     try {
       // Kartu hasil undian bisa lambat dibuat server.
       const signal = AbortSignal.timeout(20_000);
-      const page = await request(link, { signal });
-      const html = page.ok ? await page.text() : '';
-      const title = meta(html, 'title');
+      const page = card ? null : await request(link, { signal });
+      const html = page?.ok ? await page.text() : '';
+      const title = card?.title ?? meta(html, 'title');
       if (!title) return null;
       const info: WAUrlInfo = {
         'canonical-url': meta(html, 'url') ?? link,
         'matched-text': link,
         title,
-        description: meta(html, 'description'),
+        description: card?.description ?? meta(html, 'description'),
       };
-      const image = meta(html, 'image');
+      const image = card?.image ?? meta(html, 'image');
       if (image && allowedImage(link, image)) {
         await addThumbnail(info, image, signal).catch((error: unknown) => logger.warn({ err: error }, 'gambar pratinjau gagal'));
       }

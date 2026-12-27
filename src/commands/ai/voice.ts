@@ -1,3 +1,4 @@
+import { UserError } from '../../utils/errors.js';
 import { dirname, join } from 'node:path';
 import { normalizeMessageContent } from 'baileys';
 import { formatAnswer } from '../../services/ai/format.js';
@@ -50,19 +51,14 @@ async function react(ctx: CommandContext, { expression }: VoiceReply): Promise<v
 
 export const aiv: Command = {
   name: 'aiv',
+  limit: true,
   category: 'AI',
   description: 'Tanya ATRIA, dijawab pakai suara dan stiker',
   usage: 'aiv <pertanyaan>',
   permission: 'all',
   async run(ctx) {
-    if (!ctx.ai.manager.configured) {
-      await ctx.reply('AI-nya belum diatur pemilik aku nih (｡•́︿•̀｡)');
-      return;
-    }
-    if (!ctx.rawArgs) {
-      await ctx.reply(`Mau tanya apa? Tulis begini ya: ${ctx.config.prefix}aiv <pertanyaan> (≧▽≦)`);
-      return;
-    }
+    if (!ctx.ai.manager.configured) throw new UserError('AI-nya belum diatur pemilik aku nih (｡•́︿•̀｡)');
+    if (!ctx.rawArgs) throw new UserError(`Mau tanya apa? Tulis begini ya: ${ctx.config.prefix}aiv <pertanyaan> (≧▽≦)`);
     await ctx.voiceQueue.run(ctx.sender, async (signal) => {
       await ctx.typing().catch(() => {});
       const quoted = normalizeMessageContent(ctx.message.message)?.extendedTextMessage?.contextInfo?.quotedMessage;

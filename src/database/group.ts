@@ -9,6 +9,7 @@ export interface GroupSettings {
   antispam: number;
   spamMax: number;
   spamSeconds: number;
+  botOff: number;
 }
 
 const COLUMNS = {
@@ -20,10 +21,11 @@ const COLUMNS = {
   antispam: 'antispam',
   spamMax: 'spam_max',
   spamSeconds: 'spam_seconds',
+  botOff: 'bot_off',
 } as const satisfies Record<keyof GroupSettings, string>;
 
 const DEFAULTS: GroupSettings = {
-  welcome: 0, welcomeText: null, goodbye: 0, goodbyeText: null, antilink: 'off', antispam: 0, spamMax: 6, spamSeconds: 5,
+  welcome: 0, welcomeText: null, goodbye: 0, goodbyeText: null, antilink: 'off', antispam: 0, spamMax: 6, spamSeconds: 5, botOff: 0,
 };
 
 /** Pengaturan per grup. Semua fitur pasif mati sampai admin menyalakannya. */

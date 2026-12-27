@@ -10,8 +10,14 @@ export async function deliverReminders(
   send: (chat: string, content: { text: string; mentions: string[] }) => Promise<unknown>,
   logger: Logger,
   now = Date.now(),
+  muted: (chat: string) => boolean = () => false,
 ): Promise<void> {
   for (const reminder of store.dueReminders(now)) {
+    // Bot sedang dimatikan di grup itu: tunggu; lewat sehari dibuang.
+    if (muted(reminder.chat)) {
+      if (now - reminder.at > GIVE_UP_MS) store.deleteReminder(reminder.id, reminder.player);
+      continue;
+    }
     try {
       await send(reminder.chat, { text: `⏰ ${mentionText(reminder.player)} pengingat: ${reminder.text}`, mentions: [reminder.player] });
       store.deleteReminder(reminder.id, reminder.player);

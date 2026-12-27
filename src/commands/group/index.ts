@@ -84,7 +84,27 @@ function toggle(ctx: CommandContext, key: 'welcome' | 'goodbye') {
 
 const setting = <K extends keyof GroupSettings>(ctx: CommandContext, key: K, value: GroupSettings[K]) => ctx.db.group.set(ctx.chat, key, value);
 
+/** Saklar bot per grup; hanya pemilik. */
+const botSwitch: Command = {
+  name: 'bot',
+  category: 'GROUP',
+  description: 'Nyalakan atau matikan bot di grup ini',
+  usage: 'bot on|off',
+  permission: 'owner',
+  groupOnly: true,
+  async run(ctx) {
+    const action = ctx.args[0]?.toLowerCase();
+    if (action === 'on' || action === 'off') {
+      ctx.db.group.set(ctx.chat, 'botOff', action === 'off' ? 1 : 0);
+      if (action === 'off') ctx.features.sessions.end(ctx.chat);
+    }
+    const off = ctx.db.group.settings(ctx.chat).botOff;
+    await ctx.reply(off ? `🔴 Bot dimatikan di grup ini. ${ctx.config.prefix}bot on untuk menyalakan.` : '🟢 Bot aktif di grup ini');
+  },
+};
+
 export const groupCommands: Command[] = [
+  botSwitch,
   group({ name: 'tagall', description: 'Mention semua anggota', usage: 'tagall [pesan]', run: (ctx) => tag(ctx, ctx.rawArgs, true) }),
   group({
     name: 'hidetag',

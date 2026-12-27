@@ -58,17 +58,18 @@ describe('handler pesan', () => {
 
   it('semua command umum membalas dengan teks', async () => {
     const t = setup({ OWNER_NUMBER: '6281234567890' });
-    for (const name of ['menu', 'help', 'help p', 'runtime', 'status', 'owner']) await t.run(`.${name}`);
-    expect(t.texts()).toHaveLength(6);
-    expect(t.texts()[0]).toContain('.owner');
+    for (const name of ['menu', 'help', 'help p', 'runtime', 'status', 'owner', 'menu all']) await t.run(`.${name}`);
+    expect(t.texts()).toHaveLength(7);
+    expect(t.texts()[0]).toContain('.menu tools');
     expect(t.texts()[0]).toContain('https://github.com/Munzir32w/ATRIA.git');
+    expect(t.texts()[6]).toContain('.owner');
     expect(t.texts()[5]).toContain('wa.me/6281234567890');
   });
 
   it('menu hanya berisi command yang aktif, command mati ditolak', async () => {
     const t = setup();
     t.db.setEnabled('owner', false);
-    await t.run('.menu');
+    await t.run('.menu all');
     await t.run('.owner');
     expect(t.texts()[0]).not.toContain('.owner');
     expect(t.texts()[1]).toContain('dimatikan');

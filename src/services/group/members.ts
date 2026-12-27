@@ -33,7 +33,7 @@ export async function greetMembers({ store, metadata, send, self, logger }: Deps
   const joined = event.action === 'add';
   if (!joined && event.action !== 'remove') return;
   const settings = store.settings(event.id);
-  if (!(joined ? settings.welcome : settings.goodbye)) return;
+  if (settings.botOff || !(joined ? settings.welcome : settings.goodbye)) return;
 
   const own = new Set([self().id, self().lid].filter((id): id is string => !!id).map(jidNormalizedUser));
   const users = event.participants.map((p) => (typeof p === 'string' ? p : p.id)).filter((id) => !own.has(jidNormalizedUser(id)));

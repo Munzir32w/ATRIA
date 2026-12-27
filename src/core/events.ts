@@ -21,6 +21,8 @@ import type { Database } from '../database/index.js';
 import { isGroupAdmin, type GroupDirectory } from '../services/group/directory.js';
 import { resolveUserId, type Self } from './identity.js';
 import { createRateLimiter } from './rate-limit.js';
+import { quota } from '../services/limit/tiers.js';
+import { dayOf } from '../services/utility/time.js';
 import type { JobQueue } from '../queue/index.js';
 import type { AiAssistant } from '../services/ai/assistant.js';
 import type { Game } from '../services/game/index.js';
@@ -126,6 +128,8 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
     const text = extractText(message.message);
     const isOwner = isOwnerKey(message.key, config.ownerNumber);
     const userId = await resolveUserId(message.key, self(), pnForLid);
+    // `.bot off`: grup ini diabaikan sepenuhnya, kecuali pemilik menyalakannya lagi.
+    if (isJidGroup(chat) && db.group.settings(chat).botOff && !(isOwner && parseCommand(text, config.prefix)?.name === 'bot')) return;
     // Reaksi, hapus pesan, dan sinkronisasi bukan "pesan" bagi antispam atau AFK.
     if (hasContent(message)) {
       for (const middleware of middlewares) {
@@ -186,9 +190,7 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       edit: async (key, value) => {
         await send(chat, { text: value, edit: key });
       },
-      send: async (content) => {
-        await deliver(content, true, 'text' in content);
-      },
+      send: (content) => deliver(content, true, 'text' in content),
       download,
       queue,
       linkPreview,
@@ -208,12 +210,28 @@ export function createMessageHandler({ config, db, registry, info, logger, send,
       info,
       logger,
     };
+    const costs = typeof command.limit === 'function' ? command.limit(context.args) : !!command.limit;
+    const day = dayOf(Date.now(), config.timezone);
+    let charged = false;
+    if (costs) {
+      const { daily, label } = quota(db.social, userId, isOwner, day);
+      if (daily !== Infinity) {
+        charged = db.social.takeLimit(userId, day, daily);
+        if (!charged) {
+          await reply(`Limit harianmu habis (${daily}/hari untuk ${label}). Balik lagi besok, atau minta VIP ke pemilik yaa~`);
+          return;
+        }
+      }
+    }
+
     try {
       if (followUp) await answer(context, text.trim());
       else await command.run(context);
       onCommand?.(userId, message.pushName);
       db.recordUsage(sender, command.name);
     } catch (error) {
+      // Gagal atau salah pakai tidak memotong limit.
+      if (charged) db.social.refundLimit(userId, day);
       if (error instanceof UserError) {
         await reply(error.message);
         return;

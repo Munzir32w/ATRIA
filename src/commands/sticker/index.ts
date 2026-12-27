@@ -19,10 +19,7 @@ interface Input {
 /** Alur bersama: cari media, antre, unduh, validasi, proses, bersihkan. */
 async function processMedia(ctx: CommandContext, usage: string, work: (input: Input) => Promise<string | void>): Promise<void> {
   const source = findMedia(ctx.message);
-  if (!source) {
-    await ctx.reply(usage);
-    return;
-  }
+  if (!source) throw new UserError(usage);
   if (source.quotedViewOnce) throw new UserError('Media sekali lihat tidak aku proses yaa, demi privasi pengirimnya 🌸');
   const { maxFileSize, tempDir } = ctx.config;
   if (source.size > maxFileSize) throw tooBig(maxFileSize);
@@ -42,6 +39,7 @@ async function processMedia(ctx: CommandContext, usage: string, work: (input: In
 
 export const sticker: Command = {
   name: 's',
+  limit: true,
   aliases: ['sticker', 'stiker'],
   category: 'STICKER',
   description: 'Membuat stiker dari gambar atau video',
@@ -61,6 +59,7 @@ const SOUND_SECONDS = 30; // batas WhatsApp untuk suara stiker
 
 export const soundAudio: Command = {
   name: 'sa',
+  limit: true,
   category: 'STICKER',
   description: 'Stiker bersuara dari video atau audio (.sa vn = voice note)',
   usage: 'sa [vn] (balas video/audio, atau jadi caption video)',

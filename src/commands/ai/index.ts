@@ -1,3 +1,4 @@
+import { UserError } from '../../utils/errors.js';
 import { normalizeMessageContent } from 'baileys';
 import { AI_MODES, type AiMode } from '../../services/ai/manager.js';
 import type { Command, CommandContext } from '../../types/index.js';
@@ -49,6 +50,8 @@ async function admin(ctx: CommandContext, action: string): Promise<void> {
 
 export const ai: Command = {
   name: 'ai',
+  // reset dan subcommand pemilik tidak memakai limit.
+  limit: (args) => !subcommand(args),
   category: 'AI',
   description: 'Tanya apa saja ke ATRIA (balas jawabannya untuk lanjut)',
   usage: 'ai <pertanyaan>',
@@ -62,7 +65,7 @@ export const ai: Command = {
       if (!ctx.isOwner) await ctx.reply('Ehehe~ itu khusus pemilik aku ya!');
       else await admin(ctx, action);
     } else if (!ctx.rawArgs) {
-      await ctx.reply(`Mau tanya apa? Tulis begini ya: ${ctx.config.prefix}ai <pertanyaan> (≧▽≦)`);
+      throw new UserError(`Mau tanya apa? Tulis begini ya: ${ctx.config.prefix}ai <pertanyaan> (≧▽≦)`);
     } else {
       await answer(ctx, ctx.rawArgs);
     }

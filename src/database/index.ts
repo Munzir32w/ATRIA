@@ -90,6 +90,16 @@ const MIGRATIONS = [
   CREATE INDEX players_xp ON players (xp);
   CREATE INDEX players_balance ON players (balance);
   `,
+  `
+  ALTER TABLE players ADD COLUMN tier TEXT;
+  ALTER TABLE players ADD COLUMN limit_day TEXT;
+  ALTER TABLE players ADD COLUMN limit_used INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE group_settings ADD COLUMN bot_off INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE waifus (
+    player TEXT NOT NULL, char_id INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, series TEXT NOT NULL,
+    url TEXT NOT NULL, claimed_at INTEGER NOT NULL, PRIMARY KEY (player, char_id));
+  CREATE INDEX waifus_list ON waifus (player, kind, claimed_at);
+  `,
 ];
 
 function migrate(db: DatabaseSync, path: string): void {

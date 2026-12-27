@@ -21,6 +21,9 @@ import { afkWatch, recordActivity } from '../services/social/index.js';
 import { deliverReminders } from '../services/utility/reminders.js';
 import { displayName } from '../commands/game/index.js';
 import { resolveUserId } from './identity.js';
+import { RpgmJobs } from '../services/rpgm/job.js';
+import { AniList } from '../services/waifu/anilist.js';
+import { claimByReaction, Claims } from '../services/waifu/claims.js';
 import type { Features } from '../types/index.js';
 import { GroupDirectory } from '../services/group/directory.js';
 import { cleanTempDirs } from '../services/media/files.js';
@@ -166,7 +169,19 @@ export async function startBot(): Promise<void> {
   const sessions = new Sessions((chat, session) => {
     send(chat, { text: expiredText(session) }).catch((error: unknown) => logger.warn({ err: error }, 'pesan waktu habis gagal'));
   });
+  const claims = new Claims();
+  const rpgm = new RpgmJobs({
+    tempDir: config.tempDir,
+    cacheDb: join(ROOT, 'data', 'rpgm-cache.db'),
+    maxBytes: config.rpgm.maxBytes,
+    timeoutMs: config.rpgm.timeoutMs,
+    logger,
+  });
+  const muted = (chat: string) => chat.endsWith('@g.us') && db.group.settings(chat).botOff === 1;
   const features: Features = {
+    claims,
+    rpgm,
+    anilist: new AniList(fetch, logger),
     groups,
     sessions,
     self,
@@ -183,6 +198,14 @@ export async function startBot(): Promise<void> {
       revoke: (jid) => connection.socket.groupRevokeInvite(jid),
     },
   };
+  connection.socket.ev.on('messages.reaction', (reactions) => {
+    for (const reaction of reactions) {
+      void claimByReaction(
+        { claims, store: db.social, userId: (key) => resolveUserId(key, self(), pnForLid), selfId: () => self().id, muted, send, logger },
+        reaction,
+      );
+    }
+  });
   connection.socket.ev.on('group-participants.update', (event) => {
     groups.invalidate(event.id);
     void greetMembers({ store: db.group, metadata: (jid) => groups.get(jid), send, self, logger }, event);
@@ -241,13 +264,14 @@ export async function startBot(): Promise<void> {
   const reminders = setInterval(() => {
     if (delivering || info.status !== 'online') return;
     delivering = true;
-    void deliverReminders(db.social, send, logger).finally(() => (delivering = false));
+    void deliverReminders(db.social, send, logger, Date.now(), muted).finally(() => (delivering = false));
   }, 15_000);
   reminders.unref();
 
   const shutdown = setupLifecycle(logger, async () => {
     clearInterval(reminders);
     sessions.shutdown();
+    rpgm.shutdown();
     queue.shutdown();
     voiceQueue.shutdown();
     gameQueue.shutdown();
