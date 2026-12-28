@@ -2,7 +2,7 @@ import type { WAMessage } from 'baileys';
 import { describe, expect, it } from 'vitest';
 import { sniff } from '../../src/services/media/sniff.js';
 import { findMedia } from '../../src/services/media/source.js';
-import { firstThatFits } from '../../src/services/sticker/index.js';
+import { firstThatFits, soundPresets } from '../../src/services/sticker/index.js';
 
 const head = (text: string) => Buffer.from(text.padEnd(32, '\0'), 'latin1');
 
@@ -44,6 +44,13 @@ describe('sumber media', () => {
   it('tanpa media', () => {
     expect(findMedia(msg({ conversation: '.s' }))).toBeNull();
     expect(findMedia(reply({ conversation: 'halo' }))).toBeNull();
+  });
+});
+
+describe('preset stiker bersuara', () => {
+  it('384 px di bawah 20 detik, 256 px untuk 20-30 detik, mulai dari 20 fps', () => {
+    expect(soundPresets(19_999)[0]).toMatchObject({ px: 384, fps: 20 });
+    for (const ms of [20_000, 30_000]) expect(soundPresets(ms).every((p) => p.px === 256)).toBe(true);
   });
 });
 

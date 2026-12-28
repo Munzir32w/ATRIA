@@ -35,7 +35,7 @@ export interface Preset {
 }
 
 /** Perkiraan relatif ukuran hasil suatu preset, untuk memilih lompatan berikutnya. */
-const cost = (p: Preset) => (p.px / 512) ** 2 * Math.sqrt(p.fps / 15) * (0.45 + p.quality / 90) * (p.seconds ?? 1);
+const cost = (p: Preset) => (p.px / 512) ** 2 * (p.fps / 15) * (0.45 + p.quality / 90) * (p.seconds ?? 1);
 
 /**
  * Preset diurutkan dari yang terbaik. Kalau kebesaran, langsung lompat ke preset yang
@@ -107,19 +107,17 @@ export async function videoToSticker(demuxer: Demuxer, path: string, dir: string
   return firstThatFits(PLAIN_PRESETS, 0, ANIMATED_LIMIT, (p) => animate(demuxer, path, dir, signal, p.seconds, p));
 }
 
-// Stiker bersuara: durasi tidak dipotong. Ketajaman dan fps dipertahankan selama mungkin.
-const SOUND_PRESETS: Preset[] = [
-  { px: 512, fps: 15, quality: 75 },
-  { px: 512, fps: 15, quality: 50 },
-  { px: 512, fps: 15, quality: 35 },
-  { px: 512, fps: 15, quality: 25 },
-  { px: 512, fps: 12, quality: 20 },
-  { px: 448, fps: 12, quality: 25 },
-  { px: 384, fps: 12, quality: 25 },
-  { px: 384, fps: 10, quality: 20 },
-  { px: 320, fps: 8, quality: 20 },
-  { px: 256, fps: 6, quality: 10 },
-];
+// Stiker bersuara: resolusi ditentukan durasi, lalu fps dipertahankan setinggi yang masih muat.
+const SHORT_MS = 20_000;
+const SOUND_STEPS = [
+  [20, 60], [20, 40], [20, 25], [20, 15], [15, 25], [12, 25], [10, 25], [8, 20], [6, 15], [5, 12], [4, 10], [3, 10],
+] as const;
+
+/** Di bawah 20 detik 384 px; 20-30 detik 256 px. */
+export function soundPresets(durationMs: number): Preset[] {
+  const px = durationMs < SHORT_MS ? 384 : 256;
+  return SOUND_STEPS.map(([fps, quality]) => ({ px, fps, quality }));
+}
 
 export async function videoToSoundSticker(
   demuxer: Demuxer,
@@ -129,8 +127,7 @@ export async function videoToSoundSticker(
   seconds: number,
   durationMs = seconds * 1000,
 ) {
-  const start = seconds <= 10 ? 0 : 1;
-  const { sticker, preset } = await firstThatFits(SOUND_PRESETS, start, SOUND_STICKER_LIMIT, (p) =>
+  const { sticker, preset } = await firstThatFits(soundPresets(durationMs), 0, SOUND_STICKER_LIMIT, (p) =>
     animate(demuxer, path, dir, signal, seconds, p, true),
   );
   return { sticker: stretchToDuration(sticker, durationMs), px: preset.px, fps: preset.fps };

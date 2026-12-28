@@ -85,8 +85,7 @@ export const soundAudio: Command = {
       await ctx.send({ sticker, sound, width: px, height: px });
       const notes = [
         info.duration > seconds + 0.5 ? `(aku ambil ${seconds} detik pertama yaa~)` : '',
-        // Video ramai: beri tahu apa yang diturunkan supaya muat.
-        make === videoToSoundSticker && (px < 512 || fps < 15) ? `(gambarnya ramai, jadi ${px}px ${fps}fps supaya muat)` : '',
+        `🎞️ ${px}px · ${fps}fps · ${Math.round(sticker.length / 1024)} KB`,
       ];
       return notes.filter(Boolean).join('\n');
     });
