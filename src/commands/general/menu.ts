@@ -1,5 +1,6 @@
 import { coins } from '../../services/game/rules.js';
 import { quota } from '../../services/limit/tiers.js';
+import { userLevel, XP_PER_LEVEL } from '../../services/social/index.js';
 import { dayOf } from '../../services/utility/time.js';
 import { formatUptime } from '../../utils/format.js';
 import { displayName } from '../game/index.js';
@@ -23,12 +24,21 @@ const MENU_NAMES: Record<Command['category'], string[]> = {
   SOCIAL: ['social', 'sosial'],
 };
 
+/**
+ * Bingkai sependek ini supaya muat juga di bubble berpratinjau link, yang lebih sempit; kalau
+ * lebih panjang, garis atasnya terlipat jadi dua baris. Lebar atas dan bawah disamakan.
+ */
+const frameTop = (name: string) => `╭─── 🌸 ${name} CHAN ───╮`;
+const FRAME_BOTTOM = '╰───────────────╯';
+
 function profile(ctx: CommandContext): string[] {
   const { sender, db, config, isOwner } = ctx;
   const { label, daily, left } = quota(db.social, sender, isOwner, dayOf(Date.now(), config.timezone));
+  const { xp, balance } = db.social.profile(sender);
   return [
     `│  👤 ${displayName(ctx.message.pushName)}`,
-    `│  🪙 Uang   : ${coins(db.social.profile(sender).balance)}`,
+    `│  ⭐ Level  : ${userLevel(xp)} (${xp % XP_PER_LEVEL}/${XP_PER_LEVEL} XP)`,
+    `│  🪙 Uang   : ${coins(balance)}`,
     `│  🏷️ Status : ${label}`,
     `│  🎟️ Limit  : ${daily === Infinity ? 'unlimited' : `${left}/${daily} hari ini`}`,
     '│',
@@ -51,13 +61,13 @@ export const menu: Command = {
     const all = wanted === 'all' || wanted === 'semua';
 
     // Tanpa garis kanan: font WhatsApp tidak monospace, jadi pasti miring.
-    const lines = [`╭───── 🌸 ${config.botName} BOT ─────╮`, '│'];
+    const lines = [frameTop(config.botName), '│'];
     if (all || only) {
       for (const category of only ? [only] : categories) {
         const commands = list.filter((c) => c.category === category);
         if (commands.length) lines.push(`│  ୨୧ ${CATEGORIES[category]}`, ...commands.map((c) => `│  ${config.prefix}${c.name}`), '│');
       }
-      lines.push('╰────────────────╯', `Ketik ${config.prefix}help <command> untuk panduannya yaa~ ✨`);
+      lines.push(FRAME_BOTTOM, `Ketik ${config.prefix}help <command> untuk panduannya yaa~ ✨`);
       await ctx.reply(lines.join('\n'));
       return;
     }
@@ -70,7 +80,7 @@ export const menu: Command = {
     lines.push(
       `│  ୨୧ ${config.prefix}menu all (${list.length} perintah)`,
       '│',
-      '╰────────────────╯',
+      FRAME_BOTTOM,
       `Versi  : ${info.version}`,
       `Status : ${info.status === 'online' ? 'Online' : 'Menyambung'}`,
       `Uptime : ${formatUptime(process.uptime())}`,

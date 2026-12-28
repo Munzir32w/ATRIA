@@ -126,6 +126,9 @@ describe('menu, status, dan limit', () => {
     const t = setup();
     await t.say('.menu');
     expect(t.last()).toContain('👤 Ani');
+    expect(t.last()).toContain('Level  : 1 (0/100 XP)');
+    expect(t.last().startsWith('╭─── 🌸 ATRIA CHAN ───╮')).toBe(true);
+    expect(t.last()).not.toContain('ATRIA BOT');
     expect(t.last()).toContain('Status : Gratis');
     expect(t.last()).toContain('10/10 hari ini');
     expect(t.last()).toMatch(/\.menu tools \(\d+ perintah\)/);
