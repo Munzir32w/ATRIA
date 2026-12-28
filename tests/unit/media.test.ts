@@ -2,7 +2,7 @@ import type { WAMessage } from 'baileys';
 import { describe, expect, it } from 'vitest';
 import { sniff } from '../../src/services/media/sniff.js';
 import { findMedia } from '../../src/services/media/source.js';
-import { firstThatFits, soundPresets } from '../../src/services/sticker/index.js';
+import { firstThatFits, SOUND_PRESETS, SOUND_STICKER_LIMIT } from '../../src/services/sticker/index.js';
 
 const head = (text: string) => Buffer.from(text.padEnd(32, '\0'), 'latin1');
 
@@ -48,9 +48,14 @@ describe('sumber media', () => {
 });
 
 describe('preset stiker bersuara', () => {
-  it('384 px di bawah 20 detik, 256 px untuk 20-30 detik, mulai dari 20 fps', () => {
-    expect(soundPresets(19_999)[0]).toMatchObject({ px: 384, fps: 20 });
-    for (const ms of [20_000, 30_000]) expect(soundPresets(ms).every((p) => p.px === 256)).toBe(true);
+  it('urutan Ryzumi: dari 512 px turun sampai 224 px, fps tidak pernah naik lagi', () => {
+    expect(SOUND_PRESETS[0]).toEqual({ fps: 20, px: 512, quality: 50 });
+    expect(SOUND_PRESETS.at(-1)).toMatchObject({ px: 224 });
+    for (let i = 1; i < SOUND_PRESETS.length; i++) {
+      expect(SOUND_PRESETS[i]!.fps).toBeLessThanOrEqual(SOUND_PRESETS[i - 1]!.fps);
+      expect(SOUND_PRESETS[i]!.px).toBeLessThanOrEqual(SOUND_PRESETS[i - 1]!.px);
+    }
+    expect(SOUND_STICKER_LIMIT).toBe(950 * 1024);
   });
 });
 

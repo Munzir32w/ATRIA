@@ -8,8 +8,7 @@ import type { Demuxer } from '../media/sniff.js';
 export const STATIC_LIMIT = 100 * 1024;
 export const ANIMATED_LIMIT = 500 * 1024;
 // Stiker bersuara boleh lebih besar, jadi gambarnya tidak perlu dikompres habis-habisan.
-// 2 MB di luar angka resmi mana pun; turunkan lewat STICKER_SOUND_MAX_KB kalau tidak tampil.
-export const SOUND_STICKER_LIMIT = 2048 * 1024;
+export const SOUND_STICKER_LIMIT = 950 * 1024;
 /** Potong tengah jadi 1:1. */
 const square = (px: number) =>
   `scale=${px}:${px}:force_original_aspect_ratio=increase:flags=lanczos,crop=${px}:${px},format=rgba,setsar=1`;
@@ -108,17 +107,21 @@ export async function videoToSticker(demuxer: Demuxer, path: string, dir: string
   return firstThatFits(PLAIN_PRESETS, 0, ANIMATED_LIMIT, (p) => animate(demuxer, path, dir, signal, p.seconds, p));
 }
 
-// Stiker bersuara: resolusi ditentukan durasi, lalu fps dipertahankan setinggi yang masih muat.
-const SHORT_MS = 20_000;
-const SOUND_STEPS = [
-  [20, 60], [20, 40], [20, 25], [20, 15], [15, 25], [12, 25], [10, 25], [8, 20], [6, 15], [5, 12], [4, 10], [3, 10],
-] as const;
-
-/** Di bawah 20 detik 384 px; 20-30 detik 256 px. */
-export function soundPresets(durationMs: number): Preset[] {
-  const px = durationMs < SHORT_MS ? 384 : 256;
-  return SOUND_STEPS.map(([fps, quality]) => ({ px, fps, quality }));
-}
+/**
+ * Stiker bersuara. Urutan 512→224 px mengikuti Ryzumi-WABot-V2 (MIT); batasnya 950 KB, karena di atas
+ * 1 MB WhatsApp hanya menampilkan frame pertama. Tambahan kita: 20 fps di paling atas (video yang
+ * hampir diam muat), dan dua anak tangga terakhir supaya video ramai 30 detik tidak ditolak.
+ */
+export const SOUND_PRESETS: Preset[] = [
+  { fps: 20, px: 512, quality: 50 },
+  { fps: 15, px: 512, quality: 50 },
+  { fps: 12, px: 384, quality: 35 },
+  { fps: 10, px: 320, quality: 25 },
+  { fps: 8, px: 256, quality: 18 },
+  { fps: 6, px: 224, quality: 12 },
+  { fps: 4, px: 224, quality: 10 },
+  { fps: 3, px: 224, quality: 10 },
+];
 
 export async function videoToSoundSticker(
   demuxer: Demuxer,
@@ -127,9 +130,8 @@ export async function videoToSoundSticker(
   signal: AbortSignal,
   seconds: number,
   durationMs = seconds * 1000,
-  limit = SOUND_STICKER_LIMIT,
 ) {
-  const { sticker, preset } = await firstThatFits(soundPresets(durationMs), 0, limit, (p) =>
+  const { sticker, preset } = await firstThatFits(SOUND_PRESETS, 0, SOUND_STICKER_LIMIT, (p) =>
     animate(demuxer, path, dir, signal, seconds, p, true),
   );
   return { sticker: stretchToDuration(sticker, durationMs), px: preset.px, fps: preset.fps };

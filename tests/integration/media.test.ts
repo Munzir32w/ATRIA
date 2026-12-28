@@ -161,8 +161,9 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
     const canvas = webp(sticker);
     expect(canvas.animated).toBe(true);
     expect(canvas.width).toBe(canvas.height);
-    // Di bawah 20 detik 384 px, selebihnya 256 px.
-    expect(canvas.width).toBe(seconds < 20 ? 384 : 256);
+    expect(canvas.width).toBeGreaterThanOrEqual(224);
+    // Klip pendek yang tenang tidak perlu turun resolusi.
+    if (seconds < 20) expect(canvas.width).toBe(512);
     expect(sticker.length).toBeLessThanOrEqual(SOUND_STICKER_LIMIT);
     expect(sound[sound.indexOf('OpusHead') + 9]).toBe(2); // stereo
     expect(sound.length).toBeLessThanOrEqual(1_000_000);
@@ -193,7 +194,7 @@ describe.skipIf(!hasFfmpeg)('media dengan FFmpeg', () => {
 
   it('.sa: perubahan kecil di latar diam tidak ikut terbuang', async () => {
     const data = stickerOf(await send('.sa', 'mouth.mp4', 'videoMessage'));
-    expect(webp(data)).toMatchObject({ width: 384 });
+    expect(webp(data)).toMatchObject({ width: 512 });
     expect(webp(data).frames).toBeGreaterThanOrEqual(16); // 16 pergantian dalam 4 detik
     expect(webp(data).frames).toBeLessThan(30);
   }, 90_000);

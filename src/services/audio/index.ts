@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { UserError } from '../../utils/errors.js';
 import { ffmpeg, probe } from '../media/ffmpeg.js';
 import type { Demuxer } from '../media/sniff.js';
-import { firstThatFits, SOUND_STICKER_LIMIT, soundPresets } from '../sticker/index.js';
+import { firstThatFits, SOUND_STICKER_LIMIT, SOUND_PRESETS } from '../sticker/index.js';
 
 const MAX_VOICE_SECONDS = 600;
 const BARS = 64;
@@ -38,17 +38,9 @@ export async function toVoiceNote(demuxer: Demuxer, path: string, dir: string, s
 
 /** Animasi gelombang sebagai gambar stiker untuk input yang hanya audio. */
 
-export async function toVisualizer(
-  demuxer: Demuxer,
-  path: string,
-  dir: string,
-  signal: AbortSignal,
-  seconds: number,
-  durationMs = seconds * 1000,
-  limit = SOUND_STICKER_LIMIT,
-) {
+export async function toVisualizer(demuxer: Demuxer, path: string, dir: string, signal: AbortSignal, seconds: number) {
   const output = join(dir, 'visual.webp');
-  const { sticker, preset } = await firstThatFits(soundPresets(durationMs), 0, limit, async ({ px, fps, quality }) => {
+  const { sticker, preset } = await firstThatFits(SOUND_PRESETS, 0, SOUND_STICKER_LIMIT, async ({ px, fps, quality }) => {
     // draw=full: mode bawaan menumpuk warna sampai meluap (pink jadi biru).
     const filter =
       `[0:a:0]aformat=channel_layouts=mono,showwaves=s=${px}x${(px * 5) / 8}:mode=cline:draw=full:rate=${fps}:scale=sqrt:colors=0xFF5FA2,` +
