@@ -35,6 +35,7 @@ const schema = z.object({
         return false;
       }
     }, 'zona waktu tidak dikenal'),
+  STICKER_SOUND_MAX_KB: z.coerce.number().int().min(200).max(4096).default(2048),
   CLOUDFLARE_ACCOUNT_ID: z.string().trim().regex(/^[a-f0-9]{32}$/i, 'harus 32 karakter heksadesimal').optional(),
   CLOUDFLARE_API_TOKEN: z.string().trim().min(20).max(200).optional(),
   CLOUDFLARE_IMAGE_MODEL: z.string().regex(/^@cf\/[a-z0-9._/-]+$/i).default('@cf/black-forest-labs/flux-1-schnell'),
@@ -61,6 +62,7 @@ export function parseConfig(fileEnv: Vars, processEnv: Vars, overrides: Vars = {
   return {
     ai: parseAiProviders(raw),
     atriaPlayKey: env.ATRIA_PLAY_KEY,
+    soundStickerLimit: env.STICKER_SOUND_MAX_KB * 1024,
     image:
       env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
         ? { accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, model: env.CLOUDFLARE_IMAGE_MODEL }

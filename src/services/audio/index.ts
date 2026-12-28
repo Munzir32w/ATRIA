@@ -45,9 +45,10 @@ export async function toVisualizer(
   signal: AbortSignal,
   seconds: number,
   durationMs = seconds * 1000,
+  limit = SOUND_STICKER_LIMIT,
 ) {
   const output = join(dir, 'visual.webp');
-  const { sticker, preset } = await firstThatFits(soundPresets(durationMs), 0, SOUND_STICKER_LIMIT, async ({ px, fps, quality }) => {
+  const { sticker, preset } = await firstThatFits(soundPresets(durationMs), 0, limit, async ({ px, fps, quality }) => {
     // draw=full: mode bawaan menumpuk warna sampai meluap (pink jadi biru).
     const filter =
       `[0:a:0]aformat=channel_layouts=mono,showwaves=s=${px}x${(px * 5) / 8}:mode=cline:draw=full:rate=${fps}:scale=sqrt:colors=0xFF5FA2,` +

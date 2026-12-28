@@ -80,7 +80,7 @@ export const soundAudio: Command = {
       const seconds = Math.min(Math.ceil(info.duration) || SOUND_SECONDS, SOUND_SECONDS);
       const make = info.hasVideo && !IMAGE_DEMUXERS.has(demuxer) ? videoToSoundSticker : toVisualizer;
       const milliseconds = Math.round(Math.min(info.duration || seconds, seconds) * 1000);
-      const { sticker, px, fps } = await make(demuxer, path, dir, signal, seconds, milliseconds);
+      const { sticker, px, fps } = await make(demuxer, path, dir, signal, seconds, milliseconds, ctx.config.soundStickerLimit);
       const sound = await toStickerSound(demuxer, path, dir, seconds, signal);
       await ctx.send({ sticker, sound, width: px, height: px });
       const notes = [

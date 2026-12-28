@@ -8,7 +8,8 @@ import type { Demuxer } from '../media/sniff.js';
 export const STATIC_LIMIT = 100 * 1024;
 export const ANIMATED_LIMIT = 500 * 1024;
 // Stiker bersuara boleh lebih besar, jadi gambarnya tidak perlu dikompres habis-habisan.
-export const SOUND_STICKER_LIMIT = 950 * 1024;
+// 2 MB di luar angka resmi mana pun; turunkan lewat STICKER_SOUND_MAX_KB kalau tidak tampil.
+export const SOUND_STICKER_LIMIT = 2048 * 1024;
 /** Potong tengah jadi 1:1. */
 const square = (px: number) =>
   `scale=${px}:${px}:force_original_aspect_ratio=increase:flags=lanczos,crop=${px}:${px},format=rgba,setsar=1`;
@@ -126,8 +127,9 @@ export async function videoToSoundSticker(
   signal: AbortSignal,
   seconds: number,
   durationMs = seconds * 1000,
+  limit = SOUND_STICKER_LIMIT,
 ) {
-  const { sticker, preset } = await firstThatFits(soundPresets(durationMs), 0, SOUND_STICKER_LIMIT, (p) =>
+  const { sticker, preset } = await firstThatFits(soundPresets(durationMs), 0, limit, (p) =>
     animate(demuxer, path, dir, signal, seconds, p, true),
   );
   return { sticker: stretchToDuration(sticker, durationMs), px: preset.px, fps: preset.fps };
