@@ -13,6 +13,8 @@ export async function answer(ctx: CommandContext, question: string): Promise<voi
   const quoted = normalizeMessageContent(ctx.message.message)?.extendedTextMessage?.contextInfo?.quotedMessage;
   await ctx.typing().catch(() => {});
   const messages = await ctx.ai.ask({
+    name: ctx.message.pushName,
+    group: ctx.chat.endsWith('@g.us'),
     key: ctx.conversationKey,
     sender: ctx.sender,
     text: question,

@@ -63,6 +63,8 @@ export const aiv: Command = {
       await ctx.typing().catch(() => {});
       const quoted = normalizeMessageContent(ctx.message.message)?.extendedTextMessage?.contextInfo?.quotedMessage;
       const reply = await ctx.ai.askVoice({
+        name: ctx.message.pushName,
+        group: ctx.chat.endsWith('@g.us'),
         key: ctx.conversationKey,
         sender: ctx.sender,
         text: ctx.rawArgs,

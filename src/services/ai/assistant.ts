@@ -24,6 +24,8 @@ export interface Question {
   sender: string;
   text: string;
   quoted?: string;
+  name?: string | null | undefined;
+  group?: boolean;
 }
 
 /** Riwayat hanya di memori: hilang saat restart, tidak pernah ditulis ke disk. */
@@ -93,7 +95,7 @@ export class AiAssistant {
     return reply;
   }
 
-  private async converse({ key, sender, text, quoted }: Question, rules: string, read: (raw: string) => string): Promise<string> {
+  private async converse({ key, sender, text, quoted, name, group }: Question, rules: string, read: (raw: string) => string): Promise<string> {
     if (text.length > MAX_QUESTION_CHARS) throw new UserError('Pertanyaannya kepanjangan~ ringkas sedikit ya (｡•́︿•̀｡)');
     if (this.busy.has(sender)) throw new UserError('Sebentar ya, aku masih menjawab yang tadi (๑˃ᴗ˂)ﻭ');
     this.checkRate(sender);
@@ -105,7 +107,7 @@ export class AiAssistant {
       const known = context && history.some((m) => m.role === 'assistant' && m.content.includes(context.slice(0, 200)));
       const content = context && !known ? `[Pesan yang dibalas, hanya konteks]\n"""\n${context}\n"""\n\n${text}` : text;
 
-      const system = systemPrompt(this.botName, new Date(this.now()).toISOString().slice(0, 10)) + rules;
+      const system = systemPrompt(this.botName, new Date(this.now()).toISOString().slice(0, 10), { name, group }) + rules;
       const reply = await this.manager.chat(system, [...history, { role: 'user', content }], AbortSignal.timeout(90_000));
       const answer = read(reply.text);
       this.remember(key, content, answer);
