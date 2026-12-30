@@ -137,6 +137,12 @@ Khusus admin grup (pemilik bot selalu boleh). Yang bertanda \* juga butuh akun b
 
 Stiker (`.s`, `.sa`) otomatis dipotong tengah menjadi 1:1.
 
+## Download YouTube
+
+`.ytdl <link>` (`.yt`) mengirim video, `.ytmp3 <link>` (`.yta`) mengirim MP3 sebagai dokumen. Maksimal 1 jam dan 50 MB (`MAX_DOWNLOAD_SIZE`); siaran langsung ditolak.
+
+Butuh yt-dlp terbaru (binary resmi `yt-dlp_linux`, atau `pip install -U "yt-dlp[default]"`); Node yang menjalankan bot dipakai sebagai mesin JavaScript-nya. YouTube kadang meminta verifikasi untuk IP server, dan bot tidak memakai cookie akun.
+
 ## Stiker dan audio
 
 | Kirim | Hasil |

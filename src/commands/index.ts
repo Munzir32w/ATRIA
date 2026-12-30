@@ -1,6 +1,6 @@
 import { ai } from './ai/index.js';
 import { aiv, tesSuara } from './ai/voice.js';
-import { fbdl, igdl, ttdl, xdl } from './downloader/index.js';
+import { fbdl, igdl, ttdl, xdl, ytdl, ytmp3 } from './downloader/index.js';
 import { accessCommands } from './general/access.js';
 import { gameCommands } from './game/index.js';
 import { playCommands } from './game/play.js';
@@ -18,7 +18,7 @@ import { stickerCount, stickerInfo, stickerList, stickerSearch } from './sticker
 /** Daftarkan command baru di sini. Menu dan help mengikuti otomatis. */
 export function createRegistry(): CommandRegistry {
   return new CommandRegistry().register(
-    menu, help, ping, runtime, status, owner, ai, aiv, tesSuara, sticker, soundAudio, ttdl, fbdl, igdl, xdl,
+    menu, help, ping, runtime, status, owner, ai, aiv, tesSuara, sticker, soundAudio, ttdl, fbdl, igdl, xdl, ytdl, ytmp3,
     ...accessCommands,
     stickerList, stickerInfo, stickerCount, stickerSearch,
     ...groupCommands,

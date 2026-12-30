@@ -6,6 +6,8 @@ export interface Downloader {
   hosts: ReadonlySet<string>;
   /** Hanya extractor ini yang boleh dipakai yt-dlp; extractor generik tidak pernah aktif. */
   extractors: string;
+  /** Opsi yt-dlp tambahan untuk platform ini. */
+  args?: readonly string[];
   /** Link bagikan yang harus diikuti redirect-nya dulu. */
   isShareLink(url: URL): boolean;
 }

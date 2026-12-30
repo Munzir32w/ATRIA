@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { downloadVideo } from '../../src/services/downloader/DownloaderManager.js';
+import { downloadAudio, downloadVideo } from '../../src/services/downloader/DownloaderManager.js';
 
 const has = (command: string, arg: string) => spawnSync(command, [arg]).status === 0;
 const ready = has('yt-dlp', '--version') && has('ffmpeg', '-version');
@@ -54,6 +54,19 @@ describe.skipIf(!ready)('unduhan dengan yt-dlp', () => {
     const path = await run('lain.mp4');
     expect(path).toMatch(/whatsapp\.mp4$/);
     expect(codecs(path)).toEqual(['aac', 'h264']);
+  }, 60_000);
+
+  it('audio saja menjadi MP3 dengan judul', async () => {
+    const dir = mkdtempSync(join(root, 'job-'));
+    const { path, title } = await downloadAudio(`${base}/avc.mp4`, 'generic', dir, 20 * 1024 * 1024, AbortSignal.timeout(60_000));
+    expect(codecs(path)).toEqual(['mp3']);
+    expect(title).toBe('avc');
+  }, 60_000);
+
+  it('video yang ditolak filter memberi pesan yang jelas', async () => {
+    const dir = mkdtempSync(join(root, 'job-'));
+    const job = downloadVideo(`${base}/avc.mp4`, 'generic', dir, 20 * 1024 * 1024, AbortSignal.timeout(60_000), ['--match-filter', 'duration>999']);
+    await expect(job).rejects.toThrow(/lebih dari 1 jam/);
   }, 60_000);
 
   it('file melewati batas ditolak', async () => {

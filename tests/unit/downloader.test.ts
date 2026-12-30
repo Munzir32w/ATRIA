@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { youtube } from '../../src/services/downloader/YoutubeDownloader.js';
 import { ytdlpArgs } from '../../src/services/downloader/DownloaderManager.js';
 import { findUrl, resolveShareLink, validateUrl } from '../../src/services/downloader/DownloadValidator.js';
 import { facebook } from '../../src/services/downloader/FacebookDownloader.js';
@@ -70,5 +71,22 @@ describe('validasi link', () => {
     expect(args.slice(-2)).toEqual(['--', '--exec=rm']);
     expect(args[args.indexOf('--use-extractors') + 1]).toBe('TikTok,vm\\.tiktok');
     expect(args).toContain('--ignore-config');
+  });
+});
+
+describe('YouTube', () => {
+  it('menerima link video, shorts, dan youtu.be; menolak domain lain', () => {
+    for (const ok of ['https://youtu.be/dQw4w9WgXcQ', 'https://www.youtube.com/shorts/dQw4w9WgXcQ', 'https://music.youtube.com/watch?v=a']) {
+      expect(validateUrl(ok, youtube).protocol).toBe('https:');
+    }
+    for (const bad of ['https://youtube.com.jahat.example/a', 'https://example.com/youtu.be']) expect(() => validateUrl(bad, youtube)).toThrow();
+  });
+
+  it('memakai Node sebagai mesin JavaScript dan menolak siaran langsung; URL tetap paling akhir', () => {
+    const args = ytdlpArgs('--exec=rm', youtube.extractors, '/tmp/x', 1024, youtube.args, true);
+    expect(args[args.indexOf('--js-runtimes') + 1]).toBe(`node:${process.execPath}`);
+    expect(args[args.indexOf('--match-filter') + 1]).toContain('!is_live');
+    expect(args).not.toContain('--merge-output-format');
+    expect(args.slice(-2)).toEqual(['--', '--exec=rm']);
   });
 });
