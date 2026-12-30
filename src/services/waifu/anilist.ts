@@ -38,7 +38,7 @@ export type Card = Waifu & { image: string };
  */
 export function isAdultAge(age: string | null | undefined): boolean {
   const first = /^\s*(\d{1,5})/.exec(age ?? '')?.[1];
-  return first !== undefined && Number(first) >= 18;
+  return first !== undefined && Number(first) >= 16;
 }
 
 function toCard(raw: Raw, kind: Waifu['kind']): Card | null {
